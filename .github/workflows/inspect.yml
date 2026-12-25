@@ -1,0 +1,32 @@
+name: 株価の生データを確かめる
+on:
+  workflow_dispatch:
+    inputs:
+      syms:
+        description: "Yahoo symbols, space separated"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Print raw daily bars
+        env:
+          SYMS: ${{ inputs.syms }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          for s in os.environ["SYMS"].split():
+              u = f"https://query1.finance.yahoo.com/v8/finance/chart/{s}?range=3mo&interval=1d&events=split"
+              try:
+                  j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=20))
+              except Exception as e:
+                  print(s, "ERROR", e); continue
+              r = j["chart"]["result"][0]; q = r["indicators"]["quote"][0]; ts = r.get("timestamp") or []
+              print("==", s, "meta", {k: r["meta"].get(k) for k in ("currency", "regularMarketPrice", "chartPreviousClose", "regularMarketTime", "exchangeName")}, "events", r.get("events"))
+              adj = (r["indicators"].get("adjclose") or [{}])[0].get("adjclose")
+              for i in range(max(0, len(ts) - 14), len(ts)):
+                  print(s, i, ts[i], q["open"][i], q["high"][i], q["low"][i], q["close"][i], q["volume"][i], adj[i] if adj else "")
+          PY
