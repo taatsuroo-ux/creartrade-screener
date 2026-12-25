@@ -111,7 +111,7 @@ const short = n => { let x = String(n || ''); for (let i = 0; i < 3; i++) x = x.
 // a name short enough for the widget: no share class or legal suffix, and long names cut at a word boundary
 const wname = n => { let x = String(n || '');
   for (let i = 0; i < 3; i++) x = short(x.replace(/\s*\((The|Holding Company)\)$/, '').replace(/\s+(Ordinary Shares?|Common Stock|Incorporated)$/i, '').trim());
-  x = x.replace(/ホールディングス$/, '') || x;
+  x = x.replace(/ホールディングス$/, '') || x; if (x.length > 12) x = x.replace(/グループ$/, '');
   const cut = (sep, max) => { const w = x.split(sep); let y = w[0]; for (const t of w.slice(1)) { if ((y + sep + t).length > max) break; y += sep + t; } return y; };
   if (/^[\x00-\x7F]+$/.test(x) && x.length > 24) x = cut(' ', 24); else if (x.length > 12 && x.includes('・')) x = cut('・', 12);
   return x; };
@@ -121,7 +121,7 @@ W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.id
   exposure: CT.exposure([ixC.key], picks[0] ? { score: by[picks[0]].s, dir: 1 } : null, null, []).pct,
   top: picks.slice(0, 5).map(c => ({ name: wname(by[c].n), code: c, sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
   flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored,
-  best: best ? { name: wname(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '業種の先導株' : '', best.st === 'confirm' ? '点火後も崩れず' : '', best.rr ? 'RR ' + best.rr : '', '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
+  best: best ? { name: wname(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '先導株' : '', best.rr ? 'RR ' + best.rr : '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
 console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'core not in listing', core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => c.code).join(',') || 'none');
