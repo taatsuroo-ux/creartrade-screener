@@ -33,7 +33,7 @@ jobs:
           echo "m=$M" >> "$GITHUB_OUTPUT"; echo "market: $M"
       - name: 上場銘柄の一覧を取り直す
         run: |
-          pip install --quiet xlrd==2.0.1
+          pip install --quiet openpyxl==3.1.5
           python3 scripts/listing.py ${{ steps.mk.outputs.m }}
       - name: 日足を取り直す
         run: python3 scripts/update_data.py ${{ steps.mk.outputs.m }}

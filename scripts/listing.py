@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the list of every stock to search, from official listing sources.
 
-Japan: JPX 東証上場銘柄一覧 (data_j.xls), domestic and foreign stocks on Prime, Standard and Growth.
+Japan: JPX 東証上場銘柄一覧 (data_j.xlsx), domestic and foreign stocks on Prime, Standard and Growth.
        Left out: ETF/ETN, REIT and other funds, PRO Market, 出資証券.
 US:    Nasdaq Trader symbol directory (nasdaqlisted.txt, otherlisted.txt): common stocks and ADRs on
        Nasdaq, NYSE and NYSE American. Left out: ETFs, test issues, warrants, units, rights, preferreds,
@@ -12,7 +12,7 @@ import io, json, os, re, sys, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
       "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9"}
-JPX = "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls"
+JPX = "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xlsx"
 NASDAQ = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
 OTHER = "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
 SCREEN = "https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true"
@@ -30,20 +30,19 @@ def get(url, raw=False):
 
 
 def japan():
-    import xlrd
-    book = xlrd.open_workbook(file_contents=get(JPX, raw=True))
-    sh = book.sheet_by_index(0)
-    head = [str(x) for x in sh.row_values(0)]
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(get(JPX, raw=True)), read_only=True)
+    rows = list(wb.worksheets[0].iter_rows(values_only=True))
+    head = [str(x) for x in rows[0]]
     col = {k: head.index(k) for k in ("コード", "銘柄名", "市場・商品区分", "33業種区分")}
     out = []
-    for i in range(1, sh.nrows):
-        r = sh.row_values(i)
-        mk = str(r[col["市場・商品区分"]])
+    for r in rows[1:]:
+        mk = str(r[col["市場・商品区分"]] or "")
         if not re.search(r"(プライム|スタンダード|グロース).*(内国株式|外国株式)", mk):
             continue
         code = str(r[col["コード"]]).strip()
         if code.endswith(".0"): code = code[:-2]
-        sec = str(r[col["33業種区分"]]).strip()
+        sec = str(r[col["33業種区分"]] or "").strip()
         out.append({"code": code, "name": str(r[col["銘柄名"]]).strip(), "sector": sec if sec and sec != "-" else "その他",
                     "seg": mk.split("（")[0], "yahoo": code + ".T"})
     return out
