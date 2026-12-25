@@ -1,0 +1,418 @@
+[
+ {
+  "code": "0000",
+  "name": "日経平均株価",
+  "market": "jp",
+  "index": true,
+  "yahoo": "^N225",
+  "stooq": "^nkx"
+ },
+ {
+  "code": "6857",
+  "name": "アドバンテスト",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6857.T",
+  "stooq": "6857.jp"
+ },
+ {
+  "code": "7203",
+  "name": "トヨタ自動車",
+  "market": "jp",
+  "index": false,
+  "yahoo": "7203.T",
+  "stooq": "7203.jp"
+ },
+ {
+  "code": "9984",
+  "name": "ソフトバンクグループ",
+  "market": "jp",
+  "index": false,
+  "yahoo": "9984.T",
+  "stooq": "9984.jp"
+ },
+ {
+  "code": "285A",
+  "name": "キオクシアHD",
+  "market": "jp",
+  "index": false,
+  "yahoo": "285A.T",
+  "stooq": "285a.jp"
+ },
+ {
+  "code": "5803",
+  "name": "フジクラ",
+  "market": "jp",
+  "index": false,
+  "yahoo": "5803.T",
+  "stooq": "5803.jp"
+ },
+ {
+  "code": "7011",
+  "name": "三菱重工業",
+  "market": "jp",
+  "index": false,
+  "yahoo": "7011.T",
+  "stooq": "7011.jp"
+ },
+ {
+  "code": "6501",
+  "name": "日立製作所",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6501.T",
+  "stooq": "6501.jp"
+ },
+ {
+  "code": "6758",
+  "name": "ソニーグループ",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6758.T",
+  "stooq": "6758.jp"
+ },
+ {
+  "code": "7013",
+  "name": "IHI",
+  "market": "jp",
+  "index": false,
+  "yahoo": "7013.T",
+  "stooq": "7013.jp"
+ },
+ {
+  "code": "4004",
+  "name": "レゾナックHD",
+  "market": "jp",
+  "index": false,
+  "yahoo": "4004.T",
+  "stooq": "4004.jp"
+ },
+ {
+  "code": "7974",
+  "name": "任天堂",
+  "market": "jp",
+  "index": false,
+  "yahoo": "7974.T",
+  "stooq": "7974.jp"
+ },
+ {
+  "code": "8058",
+  "name": "三菱商事",
+  "market": "jp",
+  "index": false,
+  "yahoo": "8058.T",
+  "stooq": "8058.jp"
+ },
+ {
+  "code": "8316",
+  "name": "三井住友FG",
+  "market": "jp",
+  "index": false,
+  "yahoo": "8316.T",
+  "stooq": "8316.jp"
+ },
+ {
+  "code": "5801",
+  "name": "古河電気工業",
+  "market": "jp",
+  "index": false,
+  "yahoo": "5801.T",
+  "stooq": "5801.jp"
+ },
+ {
+  "code": "5016",
+  "name": "JX金属",
+  "market": "jp",
+  "index": false,
+  "yahoo": "5016.T",
+  "stooq": "5016.jp"
+ },
+ {
+  "code": "4661",
+  "name": "オリエンタルランド",
+  "market": "jp",
+  "index": false,
+  "yahoo": "4661.T",
+  "stooq": "4661.jp"
+ },
+ {
+  "code": "6098",
+  "name": "リクルートHD",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6098.T",
+  "stooq": "6098.jp"
+ },
+ {
+  "code": "6920",
+  "name": "レーザーテック",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6920.T",
+  "stooq": "6920.jp"
+ },
+ {
+  "code": "9501",
+  "name": "東京電力HD",
+  "market": "jp",
+  "index": false,
+  "yahoo": "9501.T",
+  "stooq": "9501.jp"
+ },
+ {
+  "code": "5838",
+  "name": "楽天銀行",
+  "market": "jp",
+  "index": false,
+  "yahoo": "5838.T",
+  "stooq": "5838.jp"
+ },
+ {
+  "code": "4062",
+  "name": "イビデン",
+  "market": "jp",
+  "index": false,
+  "yahoo": "4062.T",
+  "stooq": "4062.jp"
+ },
+ {
+  "code": "1306",
+  "name": "TOPIX連動ETF（1306）",
+  "market": "jp",
+  "index": true,
+  "yahoo": "1306.T",
+  "stooq": "1306.jp"
+ },
+ {
+  "code": "SPY",
+  "name": "S&P500（SPY）",
+  "market": "us",
+  "index": true,
+  "yahoo": "SPY",
+  "stooq": "spy.us"
+ },
+ {
+  "code": "QQQ",
+  "name": "ナスダック100（QQQ）",
+  "market": "us",
+  "index": true,
+  "yahoo": "QQQ",
+  "stooq": "qqq.us"
+ },
+ {
+  "code": "SOXX",
+  "name": "半導体指数（SOXX）",
+  "market": "us",
+  "index": true,
+  "yahoo": "SOXX",
+  "stooq": "soxx.us"
+ },
+ {
+  "code": "NVDA",
+  "name": "エヌビディア",
+  "market": "us",
+  "index": false,
+  "yahoo": "NVDA",
+  "stooq": "nvda.us"
+ },
+ {
+  "code": "AVGO",
+  "name": "ブロードコム",
+  "market": "us",
+  "index": false,
+  "yahoo": "AVGO",
+  "stooq": "avgo.us"
+ },
+ {
+  "code": "AMD",
+  "name": "AMD",
+  "market": "us",
+  "index": false,
+  "yahoo": "AMD",
+  "stooq": "amd.us"
+ },
+ {
+  "code": "MSFT",
+  "name": "マイクロソフト",
+  "market": "us",
+  "index": false,
+  "yahoo": "MSFT",
+  "stooq": "msft.us"
+ },
+ {
+  "code": "AAPL",
+  "name": "アップル",
+  "market": "us",
+  "index": false,
+  "yahoo": "AAPL",
+  "stooq": "aapl.us"
+ },
+ {
+  "code": "GOOGL",
+  "name": "アルファベット",
+  "market": "us",
+  "index": false,
+  "yahoo": "GOOGL",
+  "stooq": "googl.us"
+ },
+ {
+  "code": "META",
+  "name": "メタ",
+  "market": "us",
+  "index": false,
+  "yahoo": "META",
+  "stooq": "meta.us"
+ },
+ {
+  "code": "AMZN",
+  "name": "アマゾン",
+  "market": "us",
+  "index": false,
+  "yahoo": "AMZN",
+  "stooq": "amzn.us"
+ },
+ {
+  "code": "TSLA",
+  "name": "テスラ",
+  "market": "us",
+  "index": false,
+  "yahoo": "TSLA",
+  "stooq": "tsla.us"
+ },
+ {
+  "code": "JPM",
+  "name": "JPモルガン",
+  "market": "us",
+  "index": false,
+  "yahoo": "JPM",
+  "stooq": "jpm.us"
+ },
+ {
+  "code": "LLY",
+  "name": "イーライリリー",
+  "market": "us",
+  "index": false,
+  "yahoo": "LLY",
+  "stooq": "lly.us"
+ },
+ {
+  "code": "XOM",
+  "name": "エクソンモービル",
+  "market": "us",
+  "index": false,
+  "yahoo": "XOM",
+  "stooq": "xom.us"
+ },
+ {
+  "code": "GE",
+  "name": "GEエアロスペース",
+  "market": "us",
+  "index": false,
+  "yahoo": "GE",
+  "stooq": "ge.us"
+ },
+ {
+  "code": "PLTR",
+  "name": "パランティア",
+  "market": "us",
+  "index": false,
+  "yahoo": "PLTR",
+  "stooq": "pltr.us"
+ },
+ {
+  "code": "8035",
+  "name": "東京エレクトロン",
+  "market": "jp",
+  "index": false,
+  "yahoo": "8035.T",
+  "stooq": "8035.jp"
+ },
+ {
+  "code": "6861",
+  "name": "キーエンス",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6861.T",
+  "stooq": "6861.jp"
+ },
+ {
+  "code": "8306",
+  "name": "三菱UFJフィナンシャル・グループ",
+  "market": "jp",
+  "index": false,
+  "yahoo": "8306.T",
+  "stooq": "8306.jp"
+ },
+ {
+  "code": "9983",
+  "name": "ファーストリテイリング",
+  "market": "jp",
+  "index": false,
+  "yahoo": "9983.T",
+  "stooq": "9983.jp"
+ },
+ {
+  "code": "4063",
+  "name": "信越化学工業",
+  "market": "jp",
+  "index": false,
+  "yahoo": "4063.T",
+  "stooq": "4063.jp"
+ },
+ {
+  "code": "8001",
+  "name": "伊藤忠商事",
+  "market": "jp",
+  "index": false,
+  "yahoo": "8001.T",
+  "stooq": "8001.jp"
+ },
+ {
+  "code": "7267",
+  "name": "ホンダ",
+  "market": "jp",
+  "index": false,
+  "yahoo": "7267.T",
+  "stooq": "7267.jp"
+ },
+ {
+  "code": "6702",
+  "name": "富士通",
+  "market": "jp",
+  "index": false,
+  "yahoo": "6702.T",
+  "stooq": "6702.jp"
+ },
+ {
+  "code": "NFLX",
+  "name": "ネットフリックス",
+  "market": "us",
+  "index": false,
+  "yahoo": "NFLX",
+  "stooq": "nflx.us"
+ },
+ {
+  "code": "ORCL",
+  "name": "オラクル",
+  "market": "us",
+  "index": false,
+  "yahoo": "ORCL",
+  "stooq": "orcl.us"
+ },
+ {
+  "code": "MU",
+  "name": "マイクロン",
+  "market": "us",
+  "index": false,
+  "yahoo": "MU",
+  "stooq": "mu.us"
+ },
+ {
+  "code": "UNH",
+  "name": "ユナイテッドヘルス",
+  "market": "us",
+  "index": false,
+  "yahoo": "UNH",
+  "stooq": "unh.us"
+ }
+]
