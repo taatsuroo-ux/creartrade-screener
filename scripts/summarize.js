@@ -91,6 +91,7 @@ W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.id
   flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
+console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'core not in listing', core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => c.code).join(',') || 'none');
 console.log(mk, 'stocks', out.length, 'scored', sum.scored, 'gate', items.length, 'failed', failed.length, 'old', out.filter(s => s.old).length);
 console.log('index', sum.idx, 'picks', picks.map(c => by[c].n + ' ' + by[c].s + ' ' + by[c].dt).join(' / '));
 console.log('sectors', sectors.slice(0, 5).map(x => x.g + ' ' + x.avg).join(' / '));

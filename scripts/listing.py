@@ -19,7 +19,7 @@ SCREEN = "https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=tru
 US_SECTOR = {"Technology": "テクノロジー", "Health Care": "ヘルスケア", "Finance": "金融", "Consumer Discretionary": "一般消費財",
              "Consumer Staples": "生活必需品", "Industrials": "資本財", "Energy": "エネルギー", "Utilities": "公益",
              "Real Estate": "不動産", "Basic Materials": "素材", "Telecommunications": "通信", "Miscellaneous": "その他"}
-SKIP = re.compile(r"\b(warrants?|units?|rights?|preferred|pfd|notes?|debentures?|bonds?|depositary shares? representing|trust preferred|% )|\$", re.I)
+SKIP = re.compile(r"\b(warrants?|units?|rights?|preferred|pfd|notes?|debentures?|bonds?|subordinated)\b|depositary shares? representing|%|\$", re.I)
 
 
 def get(url, raw=False):
@@ -64,8 +64,9 @@ def usa():
     try:
         j = json.loads(get(SCREEN))
         for r in j["data"]["rows"]:
-            sectors[r["symbol"].strip().upper()] = US_SECTOR.get((r.get("sector") or "").strip(), "その他")
-        print("nasdaq screener sectors:", len(sectors))
+            sec = (r.get("sector") or "").strip()
+            if sec: sectors[r["symbol"].strip().upper()] = US_SECTOR.get(sec, "その他")
+        print("nasdaq screener sectors:", len(sectors), "sample keys with a dot or slash:", [k for k in sectors if not k.isalpha()][:10])
     except Exception as e:
         print("nasdaq screener failed, sectors will be その他:", e)
     out, seen = [], set()
@@ -74,7 +75,7 @@ def usa():
         if sym in seen: continue
         seen.add(sym)
         nm = re.sub(r"[\s,\-]*(-\s*)?(Class [A-Z]\s+)?(Common Stock|common stock|Ordinary Shares|Subordinate Voting Shares|Common Shares|Capital Stock|American Depositary (Shares|Receipts)|ADS|Depositary Shares)\b.*$", "", name).strip(" ,-")
-        out.append({"code": sym, "name": nm, "sector": sectors.get(sym, sectors.get(sym.replace(".", "/"), "その他")),
+        out.append({"code": sym, "name": nm, "sector": next((sectors[k] for k in (sym, sym.replace(".", "/"), sym.replace(".", "-"), sym.replace(".", "^"), sym.replace(".", "")) if k in sectors), "その他"),
                     "seg": ex, "yahoo": sym.replace(".", "-")})
     return out
 
