@@ -32,7 +32,7 @@ function flags(rows) {
 }
 const FLAG = { jump: '株価が大きく飛んだ日がある（株式分割などの可能性）', limit: 'ストップ高・ストップ安の日がある', flat: '値動きがほぼ止まっている（TOBなどの可能性）' };
 
-const items = [], out = [];
+const items = [], out = [], bad = [], stale = [], split = [];
 for (const u of uni.concat(core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => ({ code: c.code, name: c.name, sector: 'その他', seg: '', yahoo: c.yahoo })))) {
   const b = B.bars[u.yahoo], base = { c: u.code, n: JA[u.yahoo] || u.name, sec: u.sector, seg: u.seg };
   if (!b) {
@@ -41,8 +41,14 @@ for (const u of uni.concat(core.filter(c => c.market === mk && !c.index && !uni.
     continue;
   }
   base.en = b.en && b.en !== base.n ? b.en : undefined;
-  const rows = b.rows, n = rows.length, last = rows[n - 1];
+  // A bar with no volume at 3 times or a third of the day before is no real trade: Yahoo leaves one when a stock is delisted (after a takeover, for example).
+  const rows = b.rows.filter((r, i, a) => !(i > 0 && !r[5] && Math.abs(Math.log(r[4] / a[i - 1][4])) > Math.log(3))), n = rows.length, last = rows[n - 1];
+  if (rows.length < b.rows.length) bad.push(u.code + ' ' + (b.rows.length - rows.length) + ' bar');
   Object.assign(base, { dt: last[0], p: r2(last[4]) });
+  const missed = ix.rows.filter(r => r[0] > last[0]).length;
+  if (missed >= 3) { stale.push(u.code + ' ' + last[0]); out.push(Object.assign(base, { na: `最後の取引が${last[0].slice(5).replace('-', '/')}で止まっています（上場廃止や売買停止の可能性）` })); continue; }
+  const gap = rows.findIndex((r, i) => i > 0 && r[1] > 0 && Math.abs(Math.log(r[1] / rows[i - 1][4])) > Math.log(3));
+  if (gap > 0) { split.push(u.code + ' ' + rows[gap][0]); out.push(Object.assign(base, { na: `${rows[gap][0].slice(5).replace('-', '/')}に株価が3倍以上または3分の1以下に飛んでいて、株式併合や分割が株価に反映されていない可能性があります` })); continue; }
   const zeroV = rows.slice(-N).filter(r => !r[5]).length;
   if (n < 25 || zeroV >= 5) { out.push(Object.assign(base, { na: n < 25 ? `日足が${n}日分しかなく、判定に足りません` : '出来高のない日が多く、判定できません' })); continue; }
   const d = CT.discipline(rows, N), sc = CT.screen(rows, t), a = CT.analyze(rows, t), g = CT.gauges(rows, 10), mv = CT.moves(rows);
@@ -128,6 +134,9 @@ console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'cor
 console.log(mk, 'stocks', out.length, 'scored', sum.scored, 'gate', items.length, 'failed', failed.length, 'old', out.filter(s => s.old).length);
 console.log('index', sum.idx, 'picks', picks.map(c => by[c].n + ' ' + by[c].s + ' ' + by[c].dt).join(' / '));
 console.log('best', JSON.stringify(W[mk].best));
+console.log(mk, 'dropped bars', bad.length, bad.join(', ') || 'none');
+console.log(mk, 'stopped trading', stale.length, stale.join(', ') || 'none');
+console.log(mk, 'unadjusted jump', split.length, split.join(', ') || 'none');
 console.log('sectors', sectors.slice(0, 5).map(x => x.g + ' ' + x.avg).join(' / '));
 const fl = out.filter(s => s.fl && s.ok && s.dir > 0 && s.s >= 7).slice(0, 10).map(s => s.n + ' ' + s.fl.join(','));
 console.log('flagged high scores left out of picks:', fl.join(' / ') || 'none');
