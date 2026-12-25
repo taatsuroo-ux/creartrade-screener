@@ -7,7 +7,7 @@ US:    Nasdaq Trader symbol directory (nasdaqlisted.txt, otherlisted.txt): commo
        Nasdaq, NYSE and NYSE American. Left out: ETFs, test issues, warrants, units, rights, preferreds,
        notes and other debt, and NYSE Arca / Cboe / IEX listings. Sector from the Nasdaq stock screener.
 Writes universe_jp.json / universe_us.json. If a source can't be read, the previous file is kept."""
-import io, json, os, re, sys, urllib.request
+import io, json, os, re, sys, unicodedata, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
@@ -43,7 +43,7 @@ def japan():
         code = str(r[col["コード"]]).strip()
         if code.endswith(".0"): code = code[:-2]
         sec = str(r[col["33業種区分"]] or "").strip()
-        out.append({"code": code, "name": str(r[col["銘柄名"]]).strip(), "sector": sec if sec and sec != "-" else "その他",
+        out.append({"code": code, "name": unicodedata.normalize("NFKC", str(r[col["銘柄名"]])).strip(), "sector": sec if sec and sec != "-" else "その他",
                     "seg": mk.split("（")[0], "yahoo": code + ".T"})
     return out
 
@@ -73,7 +73,7 @@ def usa():
         if SKIP.search(name) or not re.fullmatch(r"[A-Z]{1,5}([.\-][A-Z]{1,2})?", sym): continue
         if sym in seen: continue
         seen.add(sym)
-        nm = re.sub(r"\s+-\s+(Common Stock|Class [A-Z] Common Stock|Ordinary Shares|American Depositary Shares).*$", "", name).strip()
+        nm = re.sub(r"[\s,\-]*(-\s*)?(Class [A-Z]\s+)?(Common Stock|common stock|Ordinary Shares|Subordinate Voting Shares|Common Shares|Capital Stock|American Depositary (Shares|Receipts)|ADS|Depositary Shares)\b.*$", "", name).strip(" ,-")
         out.append({"code": sym, "name": nm, "sector": sectors.get(sym, sectors.get(sym.replace(".", "/"), "その他")),
                     "seg": ex, "yahoo": sym.replace(".", "-")})
     return out

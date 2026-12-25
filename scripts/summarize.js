@@ -82,12 +82,13 @@ const sum = { mk, at: now + '（日本時間）', idx: { n: mk === 'us' ? 'S&P50
 fs.writeFileSync(sumPath, `window.CT_SUM_${mk.toUpperCase()}=` + JSON.stringify(sum) + ';\n');
 // widget file: both markets, each written by its own run
 const wPath = `${ROOT}/data/widget.json`, W = fs.existsSync(wPath) ? JSON.parse(fs.readFileSync(wPath, 'utf8')) : {};
+const short = n => { let x = String(n || ''); for (let i = 0; i < 3; i++) x = x.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Co\.|Company|Ltd\.?|Limited|plc|PLC|Holdings|Group|N\.V\.|S\.A\.|AG|SE|L\.P\.)$/, ''); return x.replace(/^株式会社|株式会社$/g, '').trim(); };
 const by = Object.fromEntries(out.map(s => [s.c, s])), V = { up: ['up', '規律ある上昇'], mid: ['mid', 'やや規律あり'], rand: ['rand', 'ランダム'], down: ['down', '規律ある下落'], na: ['rand', 'ランダム'] }[ixC.key];
 const leadS = sectors[0] && sectors[0].best ? by[sectors[0].best] : null;
 W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.idx.dt, closes: ix.rows.slice(-16).map(r => r[4]),
   exposure: CT.exposure([ixC.key], picks[0] ? { score: by[picks[0]].s, dir: 1 } : null, null, []).pct,
-  top: picks.slice(0, 5).map(c => ({ name: by[c].n, sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
-  flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? leadS.n : '' }, count: sum.scored };
+  top: picks.slice(0, 5).map(c => ({ name: short(by[c].n), sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
+  flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
 console.log(mk, 'stocks', out.length, 'scored', sum.scored, 'gate', items.length, 'failed', failed.length, 'old', out.filter(s => s.old).length);
