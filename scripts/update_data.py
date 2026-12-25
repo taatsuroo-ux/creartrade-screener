@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Refetch daily bars for every code in universe.json and write data/stocks.json and data/data.js.
+"""Refetch daily bars for every stock of one market (jp, us or all) from the Yahoo Finance chart API.
 
-Source: Yahoo Finance chart API (no key). Backup: Stooq daily CSV. A code that fails on both keeps its
-previous rows. The run fails (exit 1) when more than a fifth of the codes fail, so a broken source never
-replaces good data with an empty page."""
-import csv, datetime, io, json, os, sys, time, urllib.request
+- Every stock in universe_<market>.json, plus the core codes in universe.json (indices and the 52 stocks
+  that the page's detailed sections use).
+- Writes /tmp/bars_<market>.json for summarize.js, and updates the core codes in data/stocks.json and data/data.js.
+- A stock that can't be fetched keeps its previous summary (summarize.js marks it as old).
+- Exits 1 without writing when more than a fifth of a market fails, so a broken source never empties the page."""
+import concurrent.futures as cf, datetime, json, os, random, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0 (compatible; cleartrade-screener)"}
 KEEP = 60
+WORKERS = int(os.environ.get("WORKERS", "6"))
+lock = threading.Lock()
+pause_until = [0.0]
 
 
 def get(url):
@@ -17,74 +22,75 @@ def get(url):
         return r.read().decode("utf-8")
 
 
-def from_yahoo(sym, market):
+def bars(sym, market):
     tz = datetime.timezone(datetime.timedelta(hours=9 if market == "jp" else -5))
-    for host in ("query1", "query2"):
+    path = f"/v8/finance/chart/{urllib.parse.quote(sym)}?range=3mo&interval=1d"
+    last = None
+    for attempt in range(6):
+        w = pause_until[0] - time.time()
+        if w > 0: time.sleep(w)
+        host = "query1" if attempt % 2 == 0 else "query2"
         try:
-            j = json.loads(get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{urllib.request.quote(sym)}?range=3mo&interval=1d"))
-            res = j["chart"]["result"][0]; q = res["indicators"]["quote"][0]
+            j = json.loads(get(f"https://{host}.finance.yahoo.com{path}"))
+            res = (j.get("chart") or {}).get("result") or []
+            if not res: return None, "no data"
+            res = res[0]; q = ((res.get("indicators") or {}).get("quote") or [{}])[0]; ts = res.get("timestamp") or []
             rows = []
-            for i, ts in enumerate(res["timestamp"]):
-                o, h, l, c, v = (q[k][i] for k in ("open", "high", "low", "close", "volume"))
-                if None in (o, h, l, c): continue
-                d = datetime.datetime.fromtimestamp(ts, tz).date().isoformat()
+            for i, t in enumerate(ts):
+                o, h, l, c, v = ((q.get(k) or [None] * len(ts))[i] for k in ("open", "high", "low", "close", "volume"))
+                if None in (o, h, l, c) or c <= 0: continue
+                d = datetime.datetime.fromtimestamp(t, tz).date().isoformat()
                 rows.append([d, round(o, 4), round(max(h, o, c), 4), round(min(l, o, c), 4), round(c, 4), int(v or 0)])
-            if len(rows) >= 25: return rows, "Yahoo"
+            rows = sorted({r[0]: r for r in rows}.values())[-KEEP:]
+            meta = res.get("meta") or {}
+            return {"rows": rows, "en": meta.get("longName") or meta.get("shortName") or ""}, None
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}"
+            if e.code == 404: return None, last
+            if e.code == 429:
+                with lock: pause_until[0] = max(pause_until[0], time.time() + 5 * (attempt + 1))
         except Exception as e:
-            print(f"  yahoo {host} {sym}: {e}")
-    return None, None
+            last = type(e).__name__
+        time.sleep(1 + attempt * 2 + random.random())
+    return None, last
 
 
-def from_stooq(sym):
-    try:
-        text = get(f"https://stooq.com/q/d/l/?s={urllib.request.quote(sym)}&i=d")
-        rows = []
-        for r in csv.DictReader(io.StringIO(text)):
-            try:
-                o, h, l, c = (float(r[k]) for k in ("Open", "High", "Low", "Close"))
-                rows.append([r["Date"], o, max(h, o, c), min(l, o, c), c, int(float(r.get("Volume") or 0))])
-            except (KeyError, ValueError):
-                continue
-        rows = rows[-KEEP:]
-        if len(rows) >= 25: return rows, "Stooq"
-    except Exception as e:
-        print(f"  stooq {sym}: {e}")
-    return None, None
-
-
-def main():
-    uni = json.load(open(os.path.join(ROOT, "universe.json")))
-    old = {}
-    p = os.path.join(ROOT, "data", "stocks.json")
-    if os.path.exists(p):
-        old = {s["code"]: s for s in json.load(open(p))["stocks"]}
-    out, failed, used = [], [], set()
-    for u in uni:
-        rows, src = from_yahoo(u["yahoo"], u["market"])
-        if not rows:
-            rows, src = from_stooq(u["stooq"])
-        if not rows:
-            failed.append(u["code"])
-            rows = old.get(u["code"], {}).get("rows", [])
-        else:
-            used.add(src)
-        rows = sorted({r[0]: r for r in rows}.values())[-KEEP:]
-        it = {"code": u["code"], "name": u["name"], "market": u["market"], "rows": rows}
-        if u.get("index"): it["index"] = True
-        out.append(it)
-        time.sleep(0.4)
-        print(u["code"], len(rows), rows[-1][0] if rows else "-", src or "kept old")
-    if len(failed) > len(uni) / 5:
-        print("FAILED: too many codes could not be fetched:", ", ".join(failed)); sys.exit(1)
-    if any(len(s["rows"]) < 25 for s in out):
-        print("FAILED: a code has fewer than 25 days:", [s["code"] for s in out if len(s["rows"]) < 25]); sys.exit(1)
-    now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")
-    data = {"source": "・".join(sorted(used)) + "の日足" if used else "前回の日足", "fetched": now + "（日本時間）", "stocks": out}
-    js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    open(p, "w").write(js)
-    open(os.path.join(ROOT, "data", "data.js"), "w").write("window.CT_DATA=" + js + ";\n")
-    print("wrote", len(out), "codes; failed:", failed or "none")
+def main(which):
+    core = json.load(open(os.path.join(ROOT, "universe.json")))
+    for mk in (["jp", "us"] if which == "all" else [which]):
+        uni = json.load(open(os.path.join(ROOT, f"universe_{mk}.json")))
+        todo = {u["yahoo"]: u for u in uni}
+        for c in core:
+            if c["market"] == mk: todo.setdefault(c["yahoo"], {"code": c["code"], "name": c["name"], "yahoo": c["yahoo"]})
+        t0 = time.time(); got, failed = {}, {}
+        with cf.ThreadPoolExecutor(WORKERS) as ex:
+            futs = {ex.submit(bars, y, mk): y for y in todo}
+            for i, f in enumerate(cf.as_completed(futs)):
+                y = futs[f]; b, err = f.result()
+                if b and b["rows"]: got[y] = b
+                else: failed[y] = err or "no rows"
+                if i % 500 == 0: print(mk, i, "done", round(time.time() - t0), "s", len(failed), "failed", flush=True)
+        print(mk, "fetched", len(got), "failed", len(failed), "in", round(time.time() - t0), "s")
+        if len(failed) > len(todo) / 5:
+            print("FAILED: too many stocks could not be fetched; nothing was written. Sample:", list(failed.items())[:10]); sys.exit(1)
+        json.dump({"market": mk, "bars": got, "failed": failed, "seconds": round(time.time() - t0)}, open(f"/tmp/bars_{mk}.json", "w"))
+        p = os.path.join(ROOT, "data", "stocks.json")
+        data = json.load(open(p))
+        by = {s["code"]: s for s in data["stocks"]}
+        for c in core:
+            if c["market"] != mk or c["yahoo"] not in got: continue
+            old = {r[0]: r for r in by.get(c["code"], {}).get("rows", [])}
+            old.update({r[0]: r for r in got[c["yahoo"]]["rows"]})
+            it = {"code": c["code"], "name": c["name"], "market": mk, "rows": [old[d] for d in sorted(old)][-KEEP:]}
+            if c.get("index"): it["index"] = True
+            by[c["code"]] = it
+        data["stocks"] = [by[c["code"]] for c in core if c["code"] in by]
+        data["source"] = "Yahoo Financeの日足"
+        data["fetched"] = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M") + "（日本時間）"
+        js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        open(p, "w").write(js)
+        open(os.path.join(ROOT, "data", "data.js"), "w").write("window.CT_DATA=" + js + ";\n")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "all")

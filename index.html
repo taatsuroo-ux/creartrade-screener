@@ -253,7 +253,7 @@ details.more>main{padding:4px 0 20px}
 
 <section class="wrap today" aria-labelledby="nw2">
   <h2 id="nw2">株価に大事なニュース</h2>
-  <p class="note" style="margin-top:0">点数や判定には使っていません。本では、売買の判断は値動きで決め、ニュースの理由は後から付くものとしています。危ない材料がないかを確かめるために見てください。<span id="nwasof"></span></p>
+  <p class="note" style="margin-top:0">点数や判定には使っていません。本では、売買の判断は値動きで決め、ニュースの理由は後から付くものとしています。危ない材料がないかを確かめるために見てください。</p><p class="note" style="margin-top:0;font-weight:600" id="nwasof"></p>
   <div class="tgrid" id="news"></div>
 </section>
 
@@ -716,8 +716,8 @@ ICON.na = ICON.rand;
 const TIPS = {
   state: '指数の直近15日の値動きを、本の第8章の考え方で「ランダム」か「規律あり」かに分けています。',
   ex: '手持ち資金のうち株に入れてよい割合の目安です（第9章）。地合いと先導株の強さから決まり、ランダムな相場ではほぼ現金で待ちます。',
-  pick: '上向きで、株価・出来高・売買代金の条件を満たす銘柄を、規律の点数が高い順に並べています。点数は7点以上が「規律あり」です。',
-  sec: 'セクターに入っている銘柄の規律の点数の平均で並べています。上向きの銘柄が多く、点数がそろって高いセクターが上に来ます。'};
+  pick: '上向きで、株価・出来高・売買代金の条件を満たし、規律が5点以上の銘柄を、点数が高い順に並べています。株価が大きく飛んだ日やストップ高・安の日がある銘柄、値動きがほぼ止まった銘柄は外しています。点数は7点以上が「規律あり」です。',
+  sec: '株価・出来高・売買代金の条件を満たす銘柄が3つ以上あるセクターを、その銘柄の規律の点数の平均で並べています（下向きの銘柄は半分に数えます）。'};
 const tipBtn = (k, id) => `<button class="q" aria-expanded="false" aria-controls="${id}" data-tip="${k}">？</button>`;
 function today() {
   const t0 = th();
@@ -740,16 +740,33 @@ function today() {
     const watch = L ? `見守る先導株は<b>${esc(L.name)}</b>（${esc(groupOf(L) || '–')}）です。` : '今は見守る先導株がいません。';
     const p = [ic.key === 'up' ? '' : ''];
     const why = x => `${esc(x.s.group || '–')}・${t.obsDays}日で${pct(x.d.ret)}・売買代金${{big: '大', mid: '中', small: '小'}[x.sc.inertia]}`;
-    return `<article class="tc" aria-label="${label}"><h3>${label}<small>${esc(md(last))}の終値まで</small></h3>
-      <div class="state ${ic.key}">${ICON[ic.key] || ICON.rand}<div><b>${PLAIN[ic.key][0]}</b><span>${ixn}は「${PLAIN[ic.key][1]}」・規律 ${id.score}/10</span></div>${tipBtn('state', 'tp-st-' + mk)}</div>
+    const IV = {big: '大', mid: '中', small: '小'}, S = SUM(mk);
+    let pickHtml = picks.map(x => `<div class="pick"><b>${esc(x.s.name)}</b><div class="pt${x.d.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.d.score}点">${x.d.score}</div><span>${why(x)}</span></div>`).join('');
+    let secHtml = secs.map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>上向き ${x.up}/${x.n}銘柄・資金流入 ${x.flow}位${x.best ? '・いちばん強いのは' + esc(x.best.s.name) + '（' + x.best.d.score + '点）' : ''}</span></div>`).join('');
+    let scope = `このページの${pool.length}銘柄から選んでいます。`, exPct = ex.pct, watchTxt = watch, key = ic.key, idxScore = id.score, lastDt = last;
+    if (S) {
+      const by = Object.fromEntries(S.stocks.map(z => [z.c, z])), P = S.picks.slice(0, 3).map(c => by[c]).filter(Boolean);
+      const fl = S.sectors.find(x => x.fr === 1), Lz = fl && fl.best ? by[fl.best] : P[0];
+      key = S.idx.k; idxScore = S.idx.s; lastDt = S.idx.dt;
+      exPct = Lz ? Lz.ex : CT.exposure([key], null, null, []).pct;
+      watchTxt = Lz ? `見守る先導株は<b>${esc(Lz.n)}</b>（${esc(Lz.sec)}）です。` : '今は見守る先導株がいません。';
+      pickHtml = P.map(z => `<div class="pick"><b>${esc(z.n)} <small class="miss">${esc(z.c)}</small></b><div class="pt${z.s >= 7 ? ' hi' : ''}" aria-label="規律 ${z.s}点">${z.s}</div><span>${esc(z.sec)}・15日で${pct(z.r15)}・押しは最大${fmt(z.pl, 1)}%・売買代金${IV[z.in]}・${esc(md(z.dt))}の終値</span></div>`).join('');
+      secHtml = S.sectors.slice(0, 3).map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>条件を満たす${x.n}銘柄のうち上向き${x.up}・資金流入 ${x.fr}位${x.best && by[x.best] ? '・いちばん強いのは' + esc(by[x.best].n) + '（' + by[x.best].s + '点）' : ''}</span></div>`).join('');
+      scope = `${S.mk === 'us' ? '米国' : '日本'}の全${fmt(S.scored)}銘柄から、株価・出来高・売買代金の条件を満たす${fmt(S.gate)}銘柄の中で選びました（${esc(S.at)}に集計）。`;
+    }
+    const caution = key === 'up' ? '' : '<p class="note" style="margin:4px 0 0">相場がそろって上向きではないので、買う候補ではなく、様子を見る銘柄の一覧です。</p>';
+    const act2 = exPct <= 3 ? '今日は何もしない日です。資金はほぼ現金のまま待ちます。' : exPct <= 30 ? '小さく試してよい日です。先導株だけを少しだけ。' : '攻めてよい日です。先導株に資金を寄せます。';
+    return `<article class="tc" aria-label="${label}"><h3>${label}<small>${esc(md(lastDt))}の終値まで</small></h3>
+      <div class="state ${key}">${ICON[key] || ICON.rand}<div><b>${PLAIN[key][0]}</b><span>${ixn}は「${PLAIN[key][1]}」・規律 ${idxScore}/10</span></div>${tipBtn('state', 'tp-st-' + mk)}</div>
       <p class="tip" id="tp-st-${mk}" hidden>${TIPS.state}</p>
-      <p class="act1">${act}${watch}</p>
-      <div class="ex"><span>資金の目安</span><div class="track" role="img" aria-label="資金の目安 ${ex.pct}%"><i style="width:${ex.pct}%"></i></div><b>${ex.pct}%</b>${tipBtn('ex', 'tp-ex-' + mk)}</div>
+      <p class="act1">${act2}${watchTxt}</p>
+      <div class="ex"><span>資金の目安</span><div class="track" role="img" aria-label="資金の目安 ${exPct}%"><i style="width:${exPct}%"></i></div><b>${exPct}%</b>${tipBtn('ex', 'tp-ex-' + mk)}</div>
       <p class="tip" id="tp-ex-${mk}" hidden>${TIPS.ex}</p>
       <h4>規律のいい銘柄${tipBtn('pick', 'tp-pk-' + mk)}</h4><p class="tip" id="tp-pk-${mk}" hidden>${TIPS.pick}</p>
-      ${picks.map(x => `<div class="pick"><b>${esc(x.s.name)}</b><div class="pt${x.d.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.d.score}点">${x.d.score}</div><span>${why(x)}</span></div>`).join('') || '<p class="none">上向きで条件を満たす銘柄はありません。</p>'}
+      <p class="note" style="margin:0">${scope}</p>${caution}
+      ${pickHtml || '<p class="none">上向きで条件を満たし、規律が5点以上の銘柄はありません。</p>'}
       <h4>規律のいいセクター${tipBtn('sec', 'tp-sc-' + mk)}</h4><p class="tip" id="tp-sc-${mk}" hidden>${TIPS.sec}</p>
-      ${secs.map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>上向き ${x.up}/${x.n}銘柄・資金流入 ${x.flow}位${x.best ? '・いちばん強いのは' + esc(x.best.s.name) + '（' + x.best.d.score + '点）' : ''}</span></div>`).join('')}
+      ${secHtml || '<p class="none">比べられるセクターがありません。</p>'}
     </article>`;
   }).join('');
 }
@@ -758,7 +775,7 @@ document.addEventListener('click', e => { const b = e.target.closest('.q'); if (
 function news() {
   const N = window.CT_NEWS;
   if (!N) { $('news').innerHTML = '<p class="none">ニュースはまだありません。</p>'; return; }
-  $('nwasof').textContent = `（${N.asof}時点でまとめたものです）`;
+  $('nwasof').textContent = `このニュースは${N.asof}にまとめたもので、自動では更新されません。日付の新しいものから並べています。`;
   $('news').innerHTML = [['jp', '日本'], ['us', '米国']].map(([mk, label]) => `<article class="tc"><h3>${label}</h3>${N.items.filter(x => x.mk === mk).sort((a, b) => b.date.localeCompare(a.date)).map(x =>
     `<div class="pick" style="grid-template-columns:minmax(0,1fr)"><b>${esc(x.title)}</b><span>${esc(x.about)}</span><span>${esc(md(x.date))}・${esc(x.source)}${x.rel ? '・関係：' + esc(x.rel) : ''}</span></div>`).join('') || '<p class="none">ニュースはありません。</p>'}</article>`).join('');
 }
@@ -770,75 +787,101 @@ let presets = load('ct_presets', []);
 const getF = () => Object.fromEntries(SF.map(k => { const e = $(k); return [k, e.type === 'checkbox' ? e.checked : e.value]; }));
 const setF = f => { for (const k of SF) { const e = $(k); if (e.type === 'checkbox') e.checked = !!f[k]; else e.value = f[k] ?? (k === 's_sort' ? 'score' : k === 's_sc' ? '0' : ''); } if (SF.slice(5).some(k => f[k] && k !== 's_sort')) $('s_more').open = true; };
 let SROWS = null; const OPENS = new Set(); let LASTR = [];
+const SUM = mk => window['CT_SUM_' + mk.toUpperCase()];
+const nk = v => String(v ?? '').normalize('NFKC').toLowerCase();
+const numIn = (v, d) => { const n = parseFloat(String(v ?? '').normalize('NFKC').replace(/[,，\s]/g, '')); return Number.isFinite(n) ? n : d; };
+// 1行の形をそろえる: 全銘柄の集計（summary_*.js）があればそれを、なければこのページの日足から計算します
+function rowFromSum(mk, S, z) {
+  return {code: z.c, name: z.n, en: z.en || '', group: z.sec || '', seg: z.seg || '', mk, dt: z.dt, na: z.na, old: z.old, fl: z.fl,
+    score: z.na ? null : z.s, dir: z.dir, ret: z.r15, d5: z.d5, price: z.p, value: z.v, mess: z.m, inertia: z.in, pull: z.pl, st: z.st || 'none', rr: z.rr,
+    lead: !!z.ld, pack: !!z.pk, vis: !!z.vis, ok: !!z.ok, adv: z.na ? null : {last: z.p, stop: z.sp, spp: z.spp, rl: z.rl, ex: z.ex, ga: z.ga, ix: S.idx.n}};
+}
 function searchRows() {
   if (SROWS) return SROWS;
   const t0 = th(), out = [];
   for (const mk of ['jp', 'us']) {
+    const S = SUM(mk);
+    if (S) { for (const z of S.stocks) out.push(rowFromSum(mk, S, z)); continue; }
     const t = tFor(t0, mk);
     const pool = CT_DATA.stocks.filter(s => !s.index && mkOf(s) === mk).concat(Object.values(added).filter(s => !s.index && mkOf(s) === mk)).map(s => Object.assign({}, s, {group: groupOf(s)}));
     const ixs = CT_DATA.stocks.find(x => x.code === (mk === 'us' ? 'SPY' : '0000')), ick = CT.classify(CT.discipline(ixs.rows, t.obsDays)).key;
     const TH = CT.themes(pool, t), vis = new Set(TH.all.filter(x => x.visible).map(x => x.it.code)), lead = new Set(TH.groups.filter(g => g.top).map(g => g.top.it.code)), pack = new Set(TH.groups.filter(g => g.pack).map(g => g.group));
     for (const s of pool) {
-      const d = CT.discipline(s.rows, t.obsDays), sc = CT.screen(s.rows, t), a = CT.analyze(s.rows, t);
-      if (!d || !sc) continue;
-      const c = s.rows.slice(-t.obsDays - 1).map(r => r[4]); let pk = c[0], dd = 0; for (const x of c) { pk = Math.max(pk, x); dd = Math.max(dd, (1 - x / pk) * 100); }
-      out.push({s, mk, d, sc, a, st: a ? a.status : 'none', rr: a && a.rr, pull: dd, lead: lead.has(s.code), pack: pack.has(s.group), vis: vis.has(s.code), value: sc.value, ick, t});
+      const r = s.rows, n = r.length, base = {code: s.code, name: s.name, en: '', group: s.group || '', mk, dt: r[n - 1][0], price: r[n - 1][4]};
+      const d = CT.discipline(r, t.obsDays), sc = CT.screen(r, t), a = n >= 20 ? CT.analyze(r, t) : null;
+      if (!d || !sc || n < 25) { out.push(Object.assign(base, {na: `日足が${n}日分しかなく、判定に足りません`, score: null})); continue; }
+      const c = r.slice(-t.obsDays - 1).map(b => b[4]); let pk = c[0], dd = 0; for (const x of c) { pk = Math.max(pk, x); dd = Math.max(dd, (1 - x / pk) * 100); }
+      const ign = a && a.ig, stop = ign ? a.stop : Math.min(...r.slice(-5).map(b => b[3])), g = CT.gauges(r, 10);
+      out.push(Object.assign(base, {score: d.score, dir: d.dir, ret: d.ret, d5: sc.d5, value: sc.value, mess: d.mess, inertia: sc.inertia, pull: dd, st: a ? a.status : 'none', rr: a && a.rr,
+        lead: lead.has(s.code), pack: pack.has(s.group), vis: vis.has(s.code), ok: sc.ok,
+        adv: {last: r[n - 1][4], stop, spp: Math.max(2, (1 - stop / r[n - 1][4]) * 100), rl: ign ? 1 : 0, ex: CT.exposure([ick], d, g, CT.moves(r)).pct, ga: g ? g.action : undefined, ix: mk === 'us' ? 'S&P500' : '日経平均'}}));
     }
   }
   return SROWS = out;
 }
+const pxOf = (v, mk) => fmt(v, mk === 'us' ? 2 : (Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1)) + (mk === 'us' ? 'ドル' : '円');
 // 逆指値と買う量: 本の第3章・第8章・第9章のルールで計算した目安
 function advice(x) {
-  const r = x.s.rows, n = r.length, last = r[n - 1][4], m = load('ct_money', {}), cap = +m.cap || 3000000, risk = +m.risk || 1, fx = x.mk === 'us' ? (+m.fx || 150) : 1;
-  const ign = x.a && x.a.ig, stop = ign ? x.a.stop : Math.min(...r.slice(-5).map(b => b[3]));
-  const rule = ign ? '非連続な動き（点火）のあと、直近5日の安値' : '直近5日の安値';
-  const sp = Math.max(2, (1 - stop / last) * 100);
-  const g = CT.gauges(r, 10), mv = CT.moves(r), ex = CT.exposure([x.ick], x.d, g, mv);
-  const z = CT.sizing(cap, risk, sp, last * fx), lim = Math.min(z.limit, cap * ex.pct / 100), unit = x.mk === 'us' ? 1 : 100;
+  if (!x.adv) return `<div class="adv"><div class="vd no">判定できません</div><p style="margin:0">${esc(x.na || 'データが足りません')}。名前と株価だけ表示しています。</p></div>`;
+  const A0 = x.adv, m = load('ct_money', {}), cap = Math.max(0, numIn(m.cap, 3000000)), risk = Math.min(5, Math.max(0.1, numIn(m.risk, 1))), fxIn = numIn(m.fx, 150), fx = x.mk === 'us' ? (fxIn > 0 ? fxIn : 150) : 1;
+  const last = A0.last, stop = A0.stop, sp = A0.spp, rule = A0.rl ? '非連続な動き（点火）のあと、直近5日の安値' : '直近5日の安値', exPct = A0.ex;
+  const z = CT.sizing(cap, risk, sp, last * fx), lim = Math.min(z.limit, cap * exPct / 100), unit = x.mk === 'us' ? 1 : 100;
   const sh = q => Math.floor(q / (last * fx) / unit) * unit, all = sh(lim), first = sh(lim / 3);
   let vd, cls, why;
-  if (x.d.dir < 0 || x.d.score <= 4) { vd = '見送り'; cls = 'no'; why = `値動きが${x.d.dir < 0 ? '下向き' : 'ランダム'}（規律 ${x.d.score}点）で、先が読めません。`; }
-  else if (ex.pct <= 3) { vd = '見送り'; cls = 'no'; why = `${x.mk === 'us' ? 'S&P500' : '日経平均'}がランダムか下向きのため、新しく買うのは待ちます。`; }
+  if (x.fl && x.fl.length) { vd = '見送り'; cls = 'no'; why = `${x.fl.map(f => FLAGTXT[f] || f).join('、')}ため、規律の点数を信用できません。`; }
+  else if (x.dir < 0 || x.score <= 4) { vd = '見送り'; cls = 'no'; why = `値動きが${x.dir < 0 ? '下向き' : 'ランダム'}（規律 ${x.score}点）で、先が読めません。`; }
+  else if (exPct <= 3) { vd = '見送り'; cls = 'no'; why = `${A0.ix}がランダムか下向きのため、新しく買うのは待ちます。`; }
   else if (x.st === 'early') { vd = '見送り'; cls = 'no'; why = '非連続な動きが出たばかりの初動です。本物か確かめてから入ります。'; }
   else if (x.st === 'fail') { vd = '見送り'; cls = 'no'; why = '点火前の水準まで戻った「行って来い」の形です。'; }
-  else if (ex.pct <= 30 || x.d.score < 7) { vd = '小さく試す'; cls = 'go'; why = `規律は${x.d.score}点、資金の目安は${ex.pct}%です。最初の3分の1だけにします。`; }
-  else { vd = '買い増し可'; cls = 'go'; why = `規律は${x.d.score}点、資金の目安は${ex.pct}%です。規律が保たれる間だけ分けて足します。`; }
-  const A = g ? ACT[g.action] : null;
-  let hold = !g ? '判定に必要な日数が足りません' : {keep: '持ち続ける', low: '持ち続ける（足すのは規律が出てから）', add: '買い増し可', add2: '買い増し可', cut: '減らす', cut2: '大きく減らす', exit: '撤退'}[g.action], note = A ? A[2] : '';
-  if (g && ex.pct <= 3 && !['cut', 'cut2', 'exit'].includes(g.action)) { hold = '持ち続けるが、足さない'; note = `相場から見た資金の目安が${ex.pct}%なので、これを超えて持っている分は減らします（第9章）。`; }
-  const yen = v => fmt(v) + '円', px = v => fmt(v, x.mk === 'us' ? 2 : 0) + (x.mk === 'us' ? 'ドル' : '円');
+  else if (!x.ok) { vd = '見送り'; cls = 'no'; why = '株価・出来高・売買代金の最低条件を満たしていません。'; }
+  else if (exPct <= 30 || x.score < 7) { vd = '小さく試す'; cls = 'go'; why = `規律は${x.score}点、資金の目安は${exPct}%です。最初の3分の1だけにします。`; }
+  else { vd = '買い増し可'; cls = 'go'; why = `規律は${x.score}点、資金の目安は${exPct}%です。規律が保たれる間だけ分けて足します。`; }
+  const A = A0.ga ? ACT[A0.ga] : null;
+  let hold = !A0.ga ? '判定に必要な日数が足りません' : {keep: '持ち続ける', low: '持ち続ける（足すのは規律が出てから）', add: '買い増し可', add2: '買い増し可', cut: '減らす', cut2: '大きく減らす', exit: '撤退'}[A0.ga], note = A ? A[2] : '';
+  if (A0.ga && exPct <= 3 && !['cut', 'cut2', 'exit'].includes(A0.ga)) { hold = '持ち続けるが、足さない'; note = `相場から見た資金の目安が${exPct}%なので、これを超えて持っている分は減らします（第9章）。`; }
+  const yen = v => fmt(v) + '円', px = v => pxOf(v, x.mk);
   return `<div class="adv"><span class="miss">新しく買うなら</span><div class="vd ${cls}">${vd}</div><p style="margin:0">${why}</p>
-    <dl><dt>逆指値の目安</dt><dd><b>${px(stop)}</b>（今の株価から −${fmt(sp, 1)}%・${rule}）</dd>
-    ${vd === '見送り' ? `<dt>持ってよい上限</dt><dd>今は新しく持ちません。条件がそろったときでも、損失を資金の${risk}%に抑える上限は${sh(z.limit) ? '約' + fmt(sh(z.limit)) + '株です' : (x.mk === 'us' ? '1株' : '1単元（100株）') + 'に届きません'}。</dd>` : `<dt>持ってよい上限</dt><dd>${all ? '約' + fmt(all) + '株・' + yen(all * last * fx) : (x.mk === 'us' ? '1株' : '100株') + 'に届きません'}</dd>
+    <dl><dt>逆指値の目安</dt><dd><b>${px(stop)}</b>（今の株価 ${px(last)} から −${fmt(sp, 1)}%・${rule}）</dd>
+    ${vd === '見送り' ? `<dt>持ってよい上限</dt><dd>今は新しく持ちません。条件がそろったときでも、損失を資金の${fmt(risk, 1)}%に抑える上限は${sh(z.limit) ? '約' + fmt(sh(z.limit)) + '株です' : (x.mk === 'us' ? '1株' : '1単元（100株）') + 'に届きません'}。</dd>` : `<dt>持ってよい上限</dt><dd>${all ? '約' + fmt(all) + '株・' + yen(all * last * fx) : (x.mk === 'us' ? '1株' : '100株') + 'に届きません'}</dd>
     <dt>分け方</dt><dd>${first ? `最初は約${fmt(first)}株（上限の3分の1）。残りは規律が保たれ、3つの計器が悪化しない間だけ2回に分けて足します。` : '最初の3分の1が1単元に届きません。'}</dd>`}
-    <dt>上限の決め方</dt><dd>損失を資金の${risk}%に抑える額 ${yen(z.limit)} と、相場から見た資金の目安 ${ex.pct}%（${yen(cap * ex.pct / 100)}）の小さい方</dd>
+    <dt>上限の決め方</dt><dd>損失を資金の${fmt(risk, 1)}%に抑える額 ${yen(z.limit)} と、相場から見た資金の目安 ${exPct}%（${yen(cap * exPct / 100)}）の小さい方。資金 ${yen(cap)}${x.mk === 'us' ? `、1ドル＝${fmt(fx, 2)}円` : ''}で計算</dd>
     <dt>持っているなら</dt><dd><b class="${A && (A[1] === 'cut' || A[1] === 'exit') ? 'dn' : ''}">${hold}</b>${note ? '。' + esc(note) : ''}</dd></dl>
-    <small>本のルールで計算した目安で、投資の助言ではありません。${esc(md(r[n - 1][0]))}の終値で計算しています。逆指値を置く前に、今の株価を証券会社の画面で確かめてください。</small></div>`;
+    <small>本のルールで計算した目安で、投資の助言ではありません。${esc(md(x.dt))}の終値で計算しています${x.old ? '（今回は株価を取り直せず、前回の値です）' : ''}。逆指値を置く前に、今の株価を証券会社の画面で確かめてください。</small></div>`;
 }
+const FLAGTXT = {jump: '株価が大きく飛んだ日がある（株式分割などの可能性）', limit: 'ストップ高・ストップ安の日がある', flat: '値動きがほぼ止まっている（TOBなどの可能性）'};
 
 function search() {
-  const f = getF(), rows = searchRows(), q = f.sq.trim().toLowerCase(), num = k => f[k] === '' ? null : +f[k];
-  const r = rows.filter(x => (!q || x.s.name.toLowerCase().includes(q) || x.s.code.toLowerCase().includes(q))
-    && (!f.s_mk || x.mk === f.s_mk) && x.d.score >= +f.s_sc && (!f.s_up || x.d.dir > 0) && (!f.s_g || x.s.group === f.s_g)
-    && (num('s_pmin') === null || x.sc.price >= num('s_pmin')) && (num('s_pmax') === null || x.sc.price <= num('s_pmax'))
-    && (num('s_vmin') === null || x.value >= num('s_vmin')) && (num('s_mess') === null || x.d.mess <= num('s_mess'))
-    && (!f.s_in || x.sc.inertia === f.s_in) && (num('s_d5') === null || x.sc.d5 >= num('s_d5')) && (num('s_r15') === null || x.d.ret >= num('s_r15'))
+  const f = getF(), rows = searchRows(), q = nk(f.sq).trim(), num = k => { const v = numIn(f[k], null); return v; };
+  const anyNum = ['s_pmin', 's_pmax', 's_vmin', 's_mess', 's_d5', 's_r15', 's_pull', 's_rr'].some(k => num(k) !== null) || +f.s_sc > 0 || f.s_up || f.s_in || f.s_st || f.s_lead || f.s_pack || f.s_vis || f.s_ok;
+  const r = rows.filter(x => (!q || nk(x.name).includes(q) || nk(x.code).includes(q) || nk(x.en).includes(q))
+    && (!f.s_mk || x.mk === f.s_mk) && (!f.s_g || x.group === f.s_g)
+    && (x.score == null ? (!!q && !anyNum) : (x.score >= +f.s_sc && (!f.s_up || x.dir > 0)
+    && (num('s_pmin') === null || x.price >= num('s_pmin')) && (num('s_pmax') === null || x.price <= num('s_pmax'))
+    && (num('s_vmin') === null || x.value >= num('s_vmin')) && (num('s_mess') === null || x.mess <= num('s_mess'))
+    && (!f.s_in || x.inertia === f.s_in) && (num('s_d5') === null || x.d5 >= num('s_d5')) && (num('s_r15') === null || x.ret >= num('s_r15'))
     && (num('s_pull') === null || x.pull <= num('s_pull')) && (num('s_rr') === null || (x.rr || 0) >= num('s_rr'))
-    && (!f.s_st || (f.s_st === 'any' ? x.st !== 'none' : x.st === f.s_st)) && (!f.s_lead || x.lead) && (!f.s_pack || x.pack) && (!f.s_vis || x.vis) && (!f.s_ok || x.sc.ok));
-  const key = {score: x => x.d.score * 1000 + x.d.ret, r15: x => x.d.ret, d5: x => x.sc.d5, value: x => x.value, mess: x => -x.d.mess, rr: x => x.rr || 0, pull: x => -x.pull}[f.s_sort] || (x => x.d.score);
-  r.sort((a, b) => key(b) - key(a)); LASTR = r;
-  const nj = rows.filter(x => x.mk === 'jp').length, nu = rows.length - nj;
-  $('s_cnt').textContent = `${r.length}件（検索できるのは日本${nj}銘柄・米国${nu}銘柄）`;
+    && (!f.s_st || (f.s_st === 'any' ? x.st !== 'none' : x.st === f.s_st)) && (!f.s_lead || x.lead) && (!f.s_pack || x.pack) && (!f.s_vis || x.vis) && (!f.s_ok || x.ok))));
+  const key = {score: x => x.score * 1000 + x.ret, r15: x => x.ret, d5: x => x.d5, value: x => x.value, mess: x => -x.mess, rr: x => x.rr || 0, pull: x => -x.pull}[f.s_sort] || (x => x.score);
+  const kv = x => x.score == null ? -1e12 : key(x);
+  r.sort((a, b) => kv(b) - kv(a)); LASTR = r;
+  const nj = rows.filter(x => x.mk === 'jp').length, nu = rows.length - nj, sj = SUM('jp'), su = SUM('us');
+  const miss = [sj, su].filter(Boolean).map(S => `${S.mk === 'us' ? '米国' : '日本'}は${S.at}に集計、取得できなかった銘柄${S.failed.length}`).join('・');
+  $('s_cnt').textContent = `${r.length}件（検索できるのは日本${fmt(nj)}銘柄・米国${fmt(nu)}銘柄${miss ? '。' + miss : ''}）`;
   const u = x => x.mk === 'us' ? 'ドル' : '円';
-  $('s_res').innerHTML = r.slice(0, 30).map(x => `<details class="sr2" data-code="${esc(x.s.code)}"${OPENS.has(x.s.code) ? ' open' : ''}><summary><div class="pick"><b>${esc(x.s.name)} <small class="miss">${esc(x.s.code)}・${x.mk === 'us' ? '米国' : '日本'}</small></b><div class="pt${x.d.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.d.score}点">${x.d.score}</div>
-    <span>${esc(x.s.group || '–')}・${fmt(x.sc.price, x.mk === 'us' ? 2 : 0)}${u(x)}・15日 ${pct(x.d.ret)}・5日 ${pct(x.sc.d5)}・売買代金 ${fmt(x.value, x.mk === 'us' ? 1 : 0)}億${u(x)}・乱雑さ ${fmt(x.d.mess)}・押し ${fmt(x.pull, 1)}%${x.rr ? '・RR ' + fmt(x.rr, 1) : ''}</span>
-    <span>${[CT.STATUS[x.st].label, x.lead ? '先導株' : '', x.pack ? '群れで動く' : '', x.vis ? '目立つ' : '', x.d.dir > 0 ? '上向き' : '下向き'].filter(Boolean).map((l, i) => `<span class="tag${(l === '先導株' || l === '追認できる候補') ? ' g' : ''}">${l}</span>`).join('')}</span></div></summary>${OPENS.has(x.s.code) ? advice(x) : '<div class="adv-slot"></div>'}</details>`).join('')
-    + (r.length > 30 ? `<p class="none">上位30件を表示しています。条件をしぼると残りも見られます。</p>` : '') || '<p class="none">条件に合う銘柄はありません。条件をゆるめてみてください。</p>';
+  $('s_res').innerHTML = r.slice(0, 30).map(x => `<details class="sr2" data-code="${esc(x.mk + ':' + x.code)}"${OPENS.has(x.mk + ':' + x.code) ? ' open' : ''}><summary><div class="pick"><b>${esc(x.name)} <small class="miss">${esc(x.code)}・${x.mk === 'us' ? '米国' : '日本'}</small></b>${x.score == null ? '<div class="pt" aria-label="判定できません">–</div>' : `<div class="pt${x.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.score}点">${x.score}</div>`}
+    <span>${esc(x.group || '–')}・${x.price != null ? pxOf(x.price, x.mk) : '株価なし'}${x.dt ? '（' + esc(md(x.dt)) + (x.old ? '、前回の値' : '') + '）' : ''}${x.score == null ? '・' + esc(x.na || '') : `・15日 ${pct(x.ret)}・5日 ${pct(x.d5)}・売買代金 ${fmt(x.value, x.mk === 'us' ? 1 : 0)}億${u(x)}・乱雑さ ${fmt(x.mess)}・押し ${fmt(x.pull, 1)}%${x.rr ? '・RR ' + fmt(x.rr, 1) : ''}`}</span>
+    ${x.score == null ? '' : `<span>${[CT.STATUS[x.st].label, x.lead ? '先導株' : '', x.pack ? '群れで動く' : '', x.vis ? '目立つ' : '', x.dir > 0 ? '上向き' : '下向き', ...(x.fl || []).map(f => FLAGTXT[f])].filter(Boolean).map(l => `<span class="tag${(l === '先導株' || l === '追認できる候補') ? ' g' : ''}">${esc(l)}</span>`).join('')}</span>`}</div></summary>${OPENS.has(x.mk + ':' + x.code) ? advice(x) : '<div class="adv-slot"></div>'}</details>`).join('')
+    + (r.length > 30 ? `<p class="none">上位30件を表示しています。条件をしぼると残りも見られます。</p>` : '') || `<p class="none">${q && !anyNum ? '名前やコードに合う銘柄はありません。' : '条件に合う銘柄はありません。条件をゆるめてみてください。'}</p>`;
   $('s_pre').innerHTML = BUILT.map(([n], i) => `<button data-b="${i}">${esc(n)}</button>`).join('') + presets.map((p, i) => `<button class="mine" data-p="${i}">${esc(p.name)}</button><button data-pd="${i}" aria-label="${esc(p.name)}を消す" style="min-width:36px;padding:4px 8px">×</button>`).join('');
 }
+function sectorOptions() {
+  const gs = new Set(); for (const x of searchRows()) if (x.group) gs.add(x.group);
+  const cur = $('s_g').value;
+  $('s_g').innerHTML = '<option value="">すべて</option>' + [...gs].sort((a, b) => a.localeCompare(b, 'ja')).map(g => `<option>${esc(g)}</option>`).join('');
+  $('s_g').value = gs.has(cur) ? cur : '';
+}
 function searchInit() {
-  const gs = [...new Set(CT_DATA.stocks.filter(s => !s.index).map(groupOf).filter(Boolean))].sort();
-  $('s_g').innerHTML = '<option value="">すべて</option>' + gs.map(g => `<option>${esc(g)}</option>`).join('');
+  sectorOptions();
   setF(load('ct_search', {s_sc: '0', s_sort: 'score', s_up: true}));
   const go = () => { save('ct_search', getF()); search(); };
   for (const k of SF) $(k).addEventListener(k === 'sq' || $(k).type === 'number' ? 'input' : 'change', go);
@@ -847,9 +890,9 @@ function searchInit() {
     go(); });
   $('s_save').addEventListener('click', () => { const name = (prompt('この条件の名前', '自分の条件') || '').trim(); if (!name) return; presets.push({name, f: getF()}); presets = presets.slice(-12); save('ct_presets', presets); search(); });
   $('s_clear').addEventListener('click', () => { setF({}); go(); });
-  const m = load('ct_money', {}); for (const [k, id] of [['cap', 's_cap'], ['risk', 's_risk'], ['fx', 's_fx']]) { if (m[k]) $(id).value = m[k]; $(id).addEventListener('input', () => { const v = load('ct_money', {}); v[k] = $(id).value; save('ct_money', v); search(); }); }
+  const m = load('ct_money', {}); for (const [k, id] of [['cap', 's_cap'], ['risk', 's_risk'], ['fx', 's_fx']]) { if (m[k] != null && m[k] !== '') $(id).value = m[k]; $(id).addEventListener('input', () => { const v = load('ct_money', {}); v[k] = $(id).value; save('ct_money', v); search(); }); }
   $('s_res').addEventListener('toggle', e => { const dd = e.target; if (!dd.matches('details.sr2')) return; const c = dd.dataset.code;
-    if (dd.open) { OPENS.add(c); const x = LASTR.find(y => y.s.code === c), slot = dd.querySelector('.adv-slot'); if (x && slot) slot.outerHTML = advice(x); } else OPENS.delete(c); }, true);
+    if (dd.open) { OPENS.add(c); const x = LASTR.find(y => y.mk + ':' + y.code === c), slot = dd.querySelector('.adv-slot'); if (x && slot) slot.outerHTML = advice(x); } else OPENS.delete(c); }, true);
 }
 
 function ranking() {
@@ -881,7 +924,7 @@ function render() {
   ranking();
   today();
   news();
-  SROWS = null; if (!$('s_g').options.length || $('s_g').options.length < 2) searchInit(); search();
+  SROWS = null; if (!window._sInit) { window._sInit = 1; searchInit(); } search();
   for (const [k, , , , , u] of CTL) $('o_' + k).textContent = (+$('t_' + k).value) + u;
   $('riskv').textContent = $('risk').value + '%';
   const nk = CT_DATA.stocks.find(s => s.code === (MK === 'us' ? 'SPY' : '0000')), mk = CT.market(nk.rows, t), nd = CT.discipline(nk.rows, t.obsDays), nc = CT.classify(nd);
@@ -1003,6 +1046,7 @@ $('clearadd').addEventListener('click', () => { added = {}; try { localStorage.r
 
 new ResizeObserver(drawCharts).observe(document.body);
 render();
+for (const mk of ['jp', 'us']) { const el = document.createElement('script'); el.src = 'data/summary_' + mk + '.js'; el.onload = () => { SROWS = null; sectorOptions(); today(); search(); }; document.body.appendChild(el); }
 }
 </script>
 </body>

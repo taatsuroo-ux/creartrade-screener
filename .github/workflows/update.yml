@@ -1,9 +1,13 @@
 name: 株価を更新する
 on:
   schedule:
-    - cron: "0 22 * * 0-4"   # 平日 7:00（日本時間）: 米国の引け後
-    - cron: "0 7 * * 1-5"    # 平日 16:00（日本時間）: 東京の引け後
-  workflow_dispatch: {}
+    - cron: "0 7 * * 1-5"    # 月〜金 16:00（日本時間）: 東京の引け後に日本株
+    - cron: "0 22 * * 1-5"   # 月〜金 22:00 UTC ＝ 火〜土 7:00（日本時間）: 米国の引け後に米国株
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "jp, us, all"
+        default: "all"
 permissions:
   contents: write
 concurrency:
@@ -12,18 +16,36 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: どの市場か決める
+        id: mk
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then M="${{ inputs.market }}";
+          elif [ "${{ github.event.schedule }}" = "0 7 * * 1-5" ]; then M=jp; else M=us; fi
+          echo "m=$M" >> "$GITHUB_OUTPUT"; echo "market: $M"
+      - name: 上場銘柄の一覧を取り直す
+        run: |
+          pip install --quiet xlrd==2.0.1
+          python3 scripts/listing.py ${{ steps.mk.outputs.m }}
       - name: 日足を取り直す
-        run: python3 scripts/update_data.py
+        run: python3 scripts/update_data.py ${{ steps.mk.outputs.m }}
+      - name: 点数を計算して、規律のいい銘柄とセクターを選ぶ
+        run: |
+          for m in jp us; do
+            if [ -f /tmp/bars_$m.json ]; then node scripts/summarize.js $m; fi
+          done
       - name: 変わっていれば保存する
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/
-          git diff --cached --quiet || git commit -m "株価を更新 $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')"
-          git push
+          git add data/ universe_jp.json universe_us.json 2>/dev/null || git add data/
+          git diff --cached --quiet || git commit -m "株価を更新（${{ steps.mk.outputs.m }}） $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')"
+          git pull --rebase --quiet origin main && git push
