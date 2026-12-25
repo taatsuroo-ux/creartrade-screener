@@ -853,7 +853,8 @@ const FLAGTXT = {jump: '株価が大きく飛んだ日がある（株式分割�
 function search() {
   const f = getF(), rows = searchRows(), q = nk(f.sq).trim(), num = k => { const v = numIn(f[k], null); return v; };
   const anyNum = ['s_pmin', 's_pmax', 's_vmin', 's_mess', 's_d5', 's_r15', 's_pull', 's_rr'].some(k => num(k) !== null) || +f.s_sc > 0 || f.s_up || f.s_in || f.s_st || f.s_lead || f.s_pack || f.s_vis || f.s_ok;
-  const r = rows.filter(x => (!q || nk(x.name).includes(q) || nk(x.code).includes(q) || nk(x.en).includes(q))
+  const qc = q.replace(/-/g, '.'), hit = x => !q ? 0 : nk(x.code) === qc ? 3 : nk(x.name).startsWith(q) || nk(x.code).startsWith(qc) ? 2 : (nk(x.name).includes(q) || nk(x.code).includes(qc) || nk(x.en).includes(q)) ? 1 : 0;
+  const r = rows.filter(x => (!q || hit(x) > 0)
     && (!f.s_mk || x.mk === f.s_mk) && (!f.s_g || x.group === f.s_g)
     && (x.score == null ? (!!q && !anyNum) : (x.score >= +f.s_sc && (!f.s_up || x.dir > 0)
     && (num('s_pmin') === null || x.price >= num('s_pmin')) && (num('s_pmax') === null || x.price <= num('s_pmax'))
@@ -863,7 +864,7 @@ function search() {
     && (!f.s_st || (f.s_st === 'any' ? x.st !== 'none' : x.st === f.s_st)) && (!f.s_lead || x.lead) && (!f.s_pack || x.pack) && (!f.s_vis || x.vis) && (!f.s_ok || x.ok))));
   const key = {score: x => x.score * 1000 + x.ret, r15: x => x.ret, d5: x => x.d5, value: x => x.value, mess: x => -x.mess, rr: x => x.rr || 0, pull: x => -x.pull}[f.s_sort] || (x => x.score);
   const kv = x => x.score == null ? -1e12 : key(x);
-  r.sort((a, b) => kv(b) - kv(a)); LASTR = r;
+  r.sort((a, b) => (q ? hit(b) - hit(a) : 0) || kv(b) - kv(a)); LASTR = r;
   const nj = rows.filter(x => x.mk === 'jp').length, nu = rows.length - nj, sj = SUM('jp'), su = SUM('us');
   const miss = [sj, su].filter(Boolean).map(S => `${S.mk === 'us' ? '米国' : '日本'}は${S.at}に集計、取得できなかった銘柄${S.failed.length}`).join('・');
   $('s_cnt').textContent = `${r.length}件（検索できるのは日本${fmt(nj)}銘柄・米国${fmt(nu)}銘柄${miss ? '。' + miss : ''}）`;
@@ -871,7 +872,7 @@ function search() {
   $('s_res').innerHTML = r.slice(0, 30).map(x => `<details class="sr2" data-code="${esc(x.mk + ':' + x.code)}"${OPENS.has(x.mk + ':' + x.code) ? ' open' : ''}><summary><div class="pick"><b>${esc(x.name)} <small class="miss">${esc(x.code)}・${x.mk === 'us' ? '米国' : '日本'}</small></b>${x.score == null ? '<div class="pt" aria-label="判定できません">–</div>' : `<div class="pt${x.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.score}点">${x.score}</div>`}
     <span>${esc(x.group || '–')}・${x.price != null ? pxOf(x.price, x.mk) : '株価なし'}${x.dt ? '（' + esc(md(x.dt)) + (x.old ? '、前回の値' : '') + '）' : ''}${x.score == null ? '・' + esc(x.na || '') : `・15日 ${pct(x.ret)}・5日 ${pct(x.d5)}・売買代金 ${fmt(x.value, x.mk === 'us' ? 1 : 0)}億${u(x)}・乱雑さ ${fmt(x.mess)}・押し ${fmt(x.pull, 1)}%${x.rr ? '・RR ' + fmt(x.rr, 1) : ''}`}</span>
     ${x.score == null ? '' : `<span>${[CT.STATUS[x.st].label, x.lead ? '先導株' : '', x.pack ? '群れで動く' : '', x.vis ? '目立つ' : '', x.dir > 0 ? '上向き' : '下向き', ...(x.fl || []).map(f => FLAGTXT[f])].filter(Boolean).map(l => `<span class="tag${(l === '先導株' || l === '追認できる候補') ? ' g' : ''}">${esc(l)}</span>`).join('')}</span>`}</div></summary>${OPENS.has(x.mk + ':' + x.code) ? advice(x) : '<div class="adv-slot"></div>'}</details>`).join('')
-    + (r.length > 30 ? `<p class="none">上位30件を表示しています。条件をしぼると残りも見られます。</p>` : '') || `<p class="none">${q && !anyNum ? '名前やコードに合う銘柄はありません。' : '条件に合う銘柄はありません。条件をゆるめてみてください。'}</p>`;
+    + (r.length > 30 ? `<p class="none">上位30件を表示しています。条件をしぼると残りも見られます。</p>` : '') || `<p class="none">${q && !anyNum ? '名前やコードに合う銘柄はありません。' : q && rows.some(x => hit(x) > 0) ? `名前やコードに合う銘柄は${rows.filter(x => hit(x) > 0).length}件ありますが、ほかの条件で外れています。「条件をすべて外す」を押すと見られます。` : '条件に合う銘柄はありません。条件をゆるめてみてください。'}</p>`;
   $('s_pre').innerHTML = BUILT.map(([n], i) => `<button data-b="${i}">${esc(n)}</button>`).join('') + presets.map((p, i) => `<button class="mine" data-p="${i}">${esc(p.name)}</button><button data-pd="${i}" aria-label="${esc(p.name)}を消す" style="min-width:36px;padding:4px 8px">×</button>`).join('');
 }
 function sectorOptions() {
@@ -973,7 +974,7 @@ function render() {
   const dates = CT_DATA.stocks.map(s => s.rows[s.rows.length - 1][0]).sort();
   const lastOf = mk => { const d = CT_DATA.stocks.filter(s => s.market === mk).map(s => s.rows[s.rows.length - 1][0]).sort(); return d.length ? (d[0] === d[d.length - 1] ? d[0] : d[0] + '〜' + d[d.length - 1]) : '–'; };
   $('meta').textContent = `データ：${CT_DATA.source}。最終日は日本株 ${lastOf('jp')}、米国株 ${lastOf('us')}（銘柄により違うことがあります）。${CT_DATA.fetched}に取得。`;
-  $('srcline').textContent = `株価データは${CT_DATA.fetched}に取得した日足です（最終日は日本株 ${lastOf('jp')}、米国株 ${lastOf('us')}）。出どころは${CT_DATA.source}です。対象は日本${CT_DATA.stocks.filter(s => !s.index && s.market === 'jp').length}銘柄、米国${CT_DATA.stocks.filter(s => !s.index && s.market === 'us').length}銘柄の大型・人気株で、市場全体ではありません。株価はGitHub Actionsが平日の朝7時と夕方4時（日本時間）に取り直します。`;
+  $('srcline').textContent = `株価データは${CT_DATA.fetched}に取得した日足です（最終日は日本株 ${lastOf('jp')}、米国株 ${lastOf('us')}）。出どころは${CT_DATA.source}です。対象は日本${CT_DATA.stocks.filter(s => !s.index && s.market === 'jp').length}銘柄、米国${CT_DATA.stocks.filter(s => !s.index && s.market === 'us').length}銘柄の大型・人気株で、市場全体ではありません。${/github\.io$/.test(location.hostname) ? '株価はGitHub Actionsが、日本株は平日の夕方4時、米国株は火〜土の朝7時（日本時間）に取り直します。' : 'このページは取得した時点の写しで、自動では更新されません。毎日更新されるのはGitHub版（taatsuroo-ux.github.io/creartrade-screener）です。'}`;
 }
 function drawCharts() {
   for (const el of document.querySelectorAll('details.row[open] svg')) {

@@ -6,9 +6,11 @@ Mr.Kのクリアトレード理論（書籍）の考え方で、日本株と米�
 
 - `index.html` `engine.js` `news.js`：ページ本体と計算。GitHub Pagesでそのまま表示できます。
 - `data/stocks.json` `data/data.js`：日足のデータ。下の自動更新が書き換えます。
-- `universe.json`：対象の52銘柄（日本31、米国21。指数とETFを含む）。銘柄を足すときはここに1行足します。
+- `universe.json`：ページのくわしい欄で使う52銘柄（指数とETFを含む）。全銘柄の一覧は `universe_jp.json` `universe_us.json` です。
 - `scripts/update_data.py`：日足を取り直してデータを作り直すスクリプト（Python 3、追加のライブラリなし）。
-- `.github/workflows/update.yml`：平日の7:00と16:00（日本時間）に上のスクリプトを動かし、変わったデータを保存します。Actionsの画面から手動でも動かせます。
+- `.github/workflows/update.yml`：日本株は月〜金の16:00、米国株は火〜土の7:00（日本時間）に、上場銘柄の一覧と全銘柄の日足を取り直し、点数を計算して保存します。Actionsの画面から手動でも動かせます（market に jp、us、all）。
+- `scripts/listing.py`：東証の上場銘柄一覧（プライム・スタンダード・グロースの株式）と、Nasdaq Traderの銘柄一覧（Nasdaq・NYSE・NYSE Americanの普通株とADR）から対象を作ります。ETF、REIT、優先株、ワラントなどは入りません。
+- `scripts/summarize.js`：ページと同じ `engine.js` で全銘柄の点数を出し、`data/summary_jp.js` `data/summary_us.js` と、ウィジェット用の `data/widget.json` を書きます。
 
 ## 使い始める手順
 
