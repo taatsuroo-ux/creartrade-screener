@@ -112,9 +112,9 @@ const by = Object.fromEntries(out.map(s => [s.c, s])), V = { up: ['up', '規律�
 const leadS = sectors[0] && sectors[0].best ? by[sectors[0].best] : null;
 W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.idx.dt, closes: ix.rows.slice(-16).map(r => r[4]),
   exposure: CT.exposure([ixC.key], picks[0] ? { score: by[picks[0]].s, dir: 1 } : null, null, []).pct,
-  top: picks.slice(0, 5).map(c => ({ name: short(by[c].n), sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
+  top: picks.slice(0, 5).map(c => ({ name: short(by[c].n), code: c, sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
   flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored,
-  best: best ? { name: short(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
+  best: best ? { name: short(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '業種の先導株' : '', best.st === 'confirm' ? '点火後も崩れず' : '', best.rr ? 'RR ' + best.rr : '', '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
 console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'core not in listing', core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => c.code).join(',') || 'none');
