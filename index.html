@@ -177,6 +177,7 @@ details.more>main{padding:4px 0 20px}
 .pre button{min-height:36px;padding:4px 12px;font-size:14px;border-radius:99px}
 .pre button.mine{border-color:var(--green)}
 .cnt{font-size:16px;font-weight:600;margin:10px 0 4px}
+.cnt.live{font-size:14px;font-weight:600;color:var(--sub);margin:4px 0 6px}
 .qbar{display:flex;gap:8px;align-items:stretch;margin:0 0 4px}.qbar input{flex:1;min-width:0;font-size:17px;min-height:48px}
 .qbar button{min-height:48px;min-width:84px;font-size:17px;font-weight:700;background:var(--green);color:var(--on);border:0;border-radius:10px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -229,10 +230,8 @@ details.more>main{padding:4px 0 20px}
     <input type="search" id="sq" placeholder="名前かコード（例 トヨタ、7203、NVDA）" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     <button type="submit" id="s_go">検索</button>
   </form>
-  <p class="cnt" id="s_cnt" role="status"></p>
-  <div class="res" id="s_res"></div>
-  <p class="note" id="s_tot"></p>
-  <details class="more" id="s_cond"><summary>条件で探す（市場・点数・並べ方など）</summary>
+  <p class="cnt live" id="s_live" aria-hidden="true"></p>
+  <details class="more" id="s_cond" open><summary>条件で探す（市場・点数・並べ方など）</summary>
   <p class="note">名前やコードを入れずに、条件だけで探せます。名前やコードで探したときは、条件に合わない銘柄も「条件外」と書いて出します。</p>
   <div class="sf">
     <label>市場<select id="s_mk"><option value="">日本と米国</option><option value="jp">日本</option><option value="us">米国</option></select></label>
@@ -261,6 +260,9 @@ details.more>main{padding:4px 0 20px}
   <div class="pre" id="s_pre" aria-label="よく使う条件"></div>
   <div class="bar"><button id="s_save" type="button">今の条件を保存</button><button id="s_clear" type="button">条件をすべて外す</button><button id="s_see" type="button">結果を見る</button></div>
   </details>
+  <p class="cnt" id="s_cnt" role="status"></p>
+  <div class="res" id="s_res"></div>
+  <p class="note" id="s_tot"></p>
   <details class="more" id="s_money"><summary>逆指値と買う量の計算に使う資金</summary>
   <div class="sf">
     <label>投資資金（円）<input type="number" id="s_cap" value="3000000" min="0" step="100000" inputmode="numeric"></label>
@@ -900,7 +902,8 @@ function search() {
   const nj = rows.filter(x => x.mk === 'jp').length, nu = rows.length - nj, sj = SUM('jp'), su = SUM('us');
   const miss = [sj, su].filter(Boolean).map(S => `${S.mk === 'us' ? '米国' : '日本'}は${S.at}に集計、取得できなかった銘柄${S.failed.length}`).join('・');
   const outN = q ? r.filter(x => FAIL.get(x).length).length : 0;
-  $('s_cnt').textContent = q ? `「${f.sq.trim()}」に合う銘柄 ${r.length}件${outN ? `（うち${outN}件は今の条件の外）` : ''}` : `条件に合う銘柄 ${fmt(r.length)}件（${[f.s_mk && (f.s_mk === 'us' ? '米国' : '日本'), +f.s_sc > 0 && f.s_sc + '点以上', f.s_up && '上向き', f.s_ok && '株価・出来高の最低条件を満たす'].filter(Boolean).join('・') || '判定できる銘柄すべて'}${['s_pmin', 's_pmax', 's_vmin', 's_mess', 's_d5', 's_r15', 's_pull', 's_rr'].some(k => num(k) !== null) || f.s_g || f.s_in || f.s_st || f.s_lead || f.s_pack || f.s_vis ? 'ほか' : ''}。条件は下の「条件で探す」で変えられます）`;
+  $('s_cnt').textContent = q ? `「${f.sq.trim()}」に合う銘柄 ${r.length}件${outN ? `（うち${outN}件は今の条件の外）` : ''}` : `条件に合う銘柄 ${fmt(r.length)}件（${[f.s_mk && (f.s_mk === 'us' ? '米国' : '日本'), +f.s_sc > 0 && f.s_sc + '点以上', f.s_up && '上向き', f.s_ok && '株価・出来高の最低条件を満たす'].filter(Boolean).join('・') || '判定できる銘柄すべて'}${['s_pmin', 's_pmax', 's_vmin', 's_mess', 's_d5', 's_r15', 's_pull', 's_rr'].some(k => num(k) !== null) || f.s_g || f.s_in || f.s_st || f.s_lead || f.s_pack || f.s_vis ? 'ほか' : ''}。条件は上の「条件で探す」で変えられます）`;
+  $('s_live').textContent = r.length ? `${fmt(r.length)}件見つかりました。「検索」を押すと結果へ移ります。` : (q ? '名前やコードに合う銘柄はありません。' : '');
   $('s_tot').textContent = `${r.length ? '銘柄を押すと、逆指値の目安と買ってよい量が出ます。' : ''}検索できるのは日本${fmt(nj)}銘柄・米国${fmt(nu)}銘柄です${miss ? '（' + miss + '）' : ''}。`;
   const u = x => x.mk === 'us' ? 'ドル' : '円';
   $('s_res').innerHTML = r.slice(0, 30).map(x => `<details class="sr2" data-code="${esc(x.mk + ':' + x.code)}"${OPENS.has(x.mk + ':' + x.code) ? ' open' : ''}><summary><div class="pick"><b>${esc(x.name)} <small class="miss">${esc(x.code)}・${x.mk === 'us' ? '米国' : '日本'}</small></b>${x.score == null ? '<div class="pt" aria-label="判定できません">–</div>' : `<div class="pt${x.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.score}点">${x.score}</div>`}
