@@ -110,7 +110,7 @@ const wPath = `${ROOT}/data/widget.json`, W = fs.existsSync(wPath) ? JSON.parse(
 const short = n => { let x = String(n || ''); for (let i = 0; i < 3; i++) x = x.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Co\.|Company|Ltd\.?|Limited|plc|PLC|Holdings|Group|N\.V\.|S\.A\.|AG|SE|L\.P\.)$/, ''); return x.replace(/^株式会社|株式会社$/g, '').trim(); };
 // a name short enough for the widget: no share class or legal suffix, and long names cut at a word boundary
 const wname = n => { let x = String(n || '');
-  for (let i = 0; i < 3; i++) x = short(x.replace(/\s*\((The|Holding Company)\)$/, '').replace(/\s+(Ordinary Shares?|Common Stock|Incorporated|International)$/i, '').trim());
+  for (let i = 0; i < 3; i++) x = short(x.replace(/\s*\((The|Holding Company)\)$/, '').replace(/\s+(Ordinary Shares?|Common Stock|Incorporated)$/i, '').trim());
   x = x.replace(/ホールディングス$/, '') || x;
   const cut = (sep, max) => { const w = x.split(sep); let y = w[0]; for (const t of w.slice(1)) { if ((y + sep + t).length > max) break; y += sep + t; } return y; };
   if (/^[\x00-\x7F]+$/.test(x) && x.length > 24) x = cut(' ', 24); else if (x.length > 12 && x.includes('・')) x = cut('・', 12);
