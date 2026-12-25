@@ -108,13 +108,20 @@ fs.writeFileSync(sumPath, `window.CT_SUM_${mk.toUpperCase()}=` + JSON.stringify(
 // widget file: both markets, each written by its own run
 const wPath = `${ROOT}/data/widget.json`, W = fs.existsSync(wPath) ? JSON.parse(fs.readFileSync(wPath, 'utf8')) : {};
 const short = n => { let x = String(n || ''); for (let i = 0; i < 3; i++) x = x.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Co\.|Company|Ltd\.?|Limited|plc|PLC|Holdings|Group|N\.V\.|S\.A\.|AG|SE|L\.P\.)$/, ''); return x.replace(/^株式会社|株式会社$/g, '').trim(); };
+// a name short enough for the widget: no share class or legal suffix, and long names cut at a word boundary
+const wname = n => { let x = String(n || '');
+  for (let i = 0; i < 3; i++) x = short(x.replace(/\s*\((The|Holding Company)\)$/, '').replace(/\s+(Ordinary Shares?|Common Stock|Incorporated|International)$/i, '').trim());
+  x = x.replace(/ホールディングス$/, '') || x;
+  const cut = (sep, max) => { const w = x.split(sep); let y = w[0]; for (const t of w.slice(1)) { if ((y + sep + t).length > max) break; y += sep + t; } return y; };
+  if (/^[\x00-\x7F]+$/.test(x) && x.length > 24) x = cut(' ', 24); else if (x.length > 12 && x.includes('・')) x = cut('・', 12);
+  return x; };
 const by = Object.fromEntries(out.map(s => [s.c, s])), V = { up: ['up', '規律ある上昇'], mid: ['mid', 'やや規律あり'], rand: ['rand', 'ランダム'], down: ['down', '規律ある下落'], na: ['rand', 'ランダム'] }[ixC.key];
 const leadS = sectors[0] && sectors[0].best ? by[sectors[0].best] : null;
 W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.idx.dt, closes: ix.rows.slice(-16).map(r => r[4]),
   exposure: CT.exposure([ixC.key], picks[0] ? { score: by[picks[0]].s, dir: 1 } : null, null, []).pct,
-  top: picks.slice(0, 5).map(c => ({ name: short(by[c].n), code: c, sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
+  top: picks.slice(0, 5).map(c => ({ name: wname(by[c].n), code: c, sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
   flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored,
-  best: best ? { name: short(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '業種の先導株' : '', best.st === 'confirm' ? '点火後も崩れず' : '', best.rr ? 'RR ' + best.rr : '', '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
+  best: best ? { name: wname(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '業種の先導株' : '', best.st === 'confirm' ? '点火後も崩れず' : '', best.rr ? 'RR ' + best.rr : '', '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
 console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'core not in listing', core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => c.code).join(',') || 'none');
