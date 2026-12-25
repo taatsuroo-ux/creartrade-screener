@@ -67,6 +67,31 @@ for (const gr of TH.groups) { if (gr.top) gr.top.it.s.ld = 1; if (gr.pack) for (
 const clean = s => s.ok && s.dir > 0 && !s.fl && !s.old;
 const IN = { big: 2, mid: 1, small: 0 };
 const picks = out.filter(s => clean(s) && s.s >= 5).sort((a, b) => b.s - a.s || IN[b.in] - IN[a.in] || b.r15 - a.r15).slice(0, 10).map(s => s.c);
+// 本日のイチオシ: the picks above, ties settled by the app's own measures:
+// sector leader, a confirmed move, risk against reward (RR), weight of trading (inertia), trading value.
+const pickRows = picks.map(c => out.find(s => s.c === c));
+const best = [...pickRows].sort((a, b) => b.s - a.s || (b.ld || 0) - (a.ld || 0) || (b.st === 'confirm') - (a.st === 'confirm') || (b.rr || 0) - (a.rr || 0) || IN[b.in] - IN[a.in] || b.v - a.v)[0] || null;
+// the app's own verdict for buying it now, the same rules as the page's advice
+function verdictOf(s) {
+  if (s.fl && s.fl.length) return ['見送り', '値動きに信用できない日があるため'];
+  if (s.dir < 0 || s.s <= 4) return ['見送り', '値動きがそろっていないため'];
+  if (s.ex <= 3) return ['見送り', '相場全体がランダムなので、新しく買うのは待つ日'];
+  if (s.st === 'early') return ['見送り', '動き出したばかりで、本物か確かめる段階'];
+  if (s.st === 'fail') return ['見送り', '上げた分を全部戻した形'];
+  if (!s.ok) return ['見送り', '売買代金などの最低条件に届かないため'];
+  if (s.ex <= 30 || s.s < 7) return ['小さく試す', '最初の3分の1だけにする段階'];
+  return ['買い増し可', '規律が保たれる間だけ分けて足せる段階'];
+}
+function whyOf(s) {
+  const p = [`規律${s.s}点`];
+  if (s.ld) p.push(`${s.sec}の先導株`);
+  if (s.st === 'confirm') p.push('点火のあとも崩れていない');
+  p.push(`押しは最大${s.pl}%`);
+  if (s.rr) p.push(`RR ${s.rr}`);
+  p.push(`売買代金${{ big: '大', mid: '中', small: '小' }[s.in]}`);
+  return p.join('・');
+}
+const bestOut = best ? { c: best.c, why: whyOf(best), vd: verdictOf(best)[0], vdWhy: verdictOf(best)[1] } : null;
 const byS = {};
 for (const s of out) if (s.ok && !s.old && s.s != null) (byS[s.sec] = byS[s.sec] || []).push(s);
 const sectors = Object.entries(byS).filter(([, l]) => l.length >= 3).map(([g, l]) => {
@@ -78,7 +103,7 @@ for (const x of sectors) x.fr = flowRank.indexOf(x) + 1;
 const failed = Object.keys(B.failed).map(y => (uni.find(u => u.yahoo === y) || { code: y }).code);
 const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const sum = { mk, at: now + '（日本時間）', idx: { n: mk === 'us' ? 'S&P500' : '日経平均', s: ixD.score, k: ixC.key, dt: ix.rows[ix.rows.length - 1][0] },
-  total: out.length, scored: out.filter(s => s.s != null).length, gate: items.length, failed, picks, sectors: sectors.slice(0, 12), stocks: out };
+  best: bestOut, total: out.length, scored: out.filter(s => s.s != null).length, gate: items.length, failed, picks, sectors: sectors.slice(0, 12), stocks: out };
 fs.writeFileSync(sumPath, `window.CT_SUM_${mk.toUpperCase()}=` + JSON.stringify(sum) + ';\n');
 // widget file: both markets, each written by its own run
 const wPath = `${ROOT}/data/widget.json`, W = fs.existsSync(wPath) ? JSON.parse(fs.readFileSync(wPath, 'utf8')) : {};
@@ -88,12 +113,14 @@ const leadS = sectors[0] && sectors[0].best ? by[sectors[0].best] : null;
 W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.idx.dt, closes: ix.rows.slice(-16).map(r => r[4]),
   exposure: CT.exposure([ixC.key], picks[0] ? { score: by[picks[0]].s, dir: 1 } : null, null, []).pct,
   top: picks.slice(0, 5).map(c => ({ name: short(by[c].n), sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
-  flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored };
+  flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored,
+  best: best ? { name: short(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
 console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'core not in listing', core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => c.code).join(',') || 'none');
 console.log(mk, 'stocks', out.length, 'scored', sum.scored, 'gate', items.length, 'failed', failed.length, 'old', out.filter(s => s.old).length);
 console.log('index', sum.idx, 'picks', picks.map(c => by[c].n + ' ' + by[c].s + ' ' + by[c].dt).join(' / '));
+console.log('best', JSON.stringify(W[mk].best));
 console.log('sectors', sectors.slice(0, 5).map(x => x.g + ' ' + x.avg).join(' / '));
 const fl = out.filter(s => s.fl && s.ok && s.dir > 0 && s.s >= 7).slice(0, 10).map(s => s.n + ' ' + s.fl.join(','));
 console.log('flagged high scores left out of picks:', fl.join(' / ') || 'none');
