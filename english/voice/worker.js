@@ -1,10 +1,10 @@
 // Turns a voice into English text inside the page: Moonshine base (English) on ONNX Runtime Web, both MIT (see LICENSES.txt).
 // The sound stays in this worker. Nothing is sent anywhere.
-'use strict';
+'use strict'; {
 const HERE = new URL('./', self.location.href).href, KEEP = 'voice-1', RATE = 16000, D = 52;
 const FILES = {wasm: ['ort-wasm-simd.wasm'], enc: ['enc.1.bin'], dec: ['dec.1.bin', 'dec.2.bin'], voc: ['vocab.json']};
 const SIZE = {'ort-wasm-simd.wasm': 10595041, 'enc.1.bin': 20513063, 'dec.1.bin': 21249435, 'dec.2.bin': 21249435, 'vocab.json': 0};
-const realFetch = self.fetch.bind(self); let ort, enc, dec, voc, past0, got = {};
+const realFetch = self.fetch.bind(self); let rt, enc, dec, voc, past0, got = {};
 const TOTAL = Object.values(SIZE).reduce((a, b) => a + b, 0);
 const say = (t, x) => self.postMessage({t, ...x});
 let told = 0; const tell = () => { const n = Object.values(got).reduce((a, b) => a + b, 0), p = Math.min(1, n / TOTAL); if (p - told > .01 || p === 1) { told = p; say('load', {p, mb: Math.round(n / 1e6), of: Math.round(TOTAL / 1e6)}); } };
@@ -23,13 +23,13 @@ const joined = async names => { const l = []; for (const n of names) l.push(awai
 let ready = null;
 const load = () => ready ||= (async () => {
   const t = Date.now(), wasm = await joined(FILES.wasm);
-  importScripts(HERE + 'ort.wasm.min.js'); ort = self.ort;
+  importScripts(HERE + 'ort.wasm.min.js'); rt = self.ort;
   // the runtime asks for its own binary by address: hand it the copy that is already here
   self.fetch = (u, o) => String(u?.url || u).endsWith('.wasm') ? Promise.resolve(new Response(wasm, {headers: {'content-type': 'application/wasm'}})) : realFetch(u, o);
-  ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false; ort.env.wasm.wasmPaths = HERE; ort.env.logLevel = 'error';
+  rt.env.wasm.numThreads = 1; rt.env.wasm.proxy = false; rt.env.wasm.wasmPaths = HERE; rt.env.logLevel = 'error';
   const o = {executionProviders: ['wasm'], enableCpuMemArena: false};
   voc = JSON.parse(new TextDecoder().decode(await joined(FILES.voc)));
-  enc = await ort.InferenceSession.create(await joined(FILES.enc), o); dec = await ort.InferenceSession.create(await joined(FILES.dec), o);
+  enc = await rt.InferenceSession.create(await joined(FILES.enc), o); dec = await rt.InferenceSession.create(await joined(FILES.dec), o);
   past0 = dec.inputNames.filter(n => n.startsWith('past')); say('ready', {ms: Date.now() - t}); return true;
 })().catch(e => { ready = null; told = 0; got = {}; throw e; });
 
@@ -56,7 +56,7 @@ function pieces(a) {
 }
 const text = ids => { const b = []; let s = ''; const out = () => { if (b.length) s += new TextDecoder().decode(Uint8Array.from(b.splice(0))); }; for (const i of ids) { const t = voc[i] ?? '', m = /^<0x(..)>$/.exec(t); if (m) b.push(parseInt(m[1], 16)); else { out(); s += t.replace(/▁/g, ' '); } } out(); return s.replace(/\s+/g, ' ').trim(); };
 async function one({pcm, sec}) {
-  const T = ort.Tensor, e = (await enc.run({input_values: new T('float32', pcm, [1, pcm.length])})).last_hidden_state, out = [], max = Math.ceil(sec * 6.5) + 6; let past = {}, id = 1, lp = 0;
+  const T = rt.Tensor, e = (await enc.run({input_values: new T('float32', pcm, [1, pcm.length])})).last_hidden_state, out = [], max = Math.ceil(sec * 6.5) + 6; let past = {}, id = 1, lp = 0;
   for (const n of past0) past[n] = new T('float32', new Float32Array(0), [0, 8, 1, D]);
   for (let i = 0; i < max; i++) {
     const r = await dec.run({input_ids: new T('int64', BigInt64Array.of(BigInt(id)), [1, 1]), encoder_hidden_states: e, use_cache_branch: new T('bool', [i > 0], [1]), ...past});
@@ -76,3 +76,4 @@ self.onmessage = ({data: m}) => {
   if (m.t === 'load') load().catch(e => say('fail', {e: String(e?.message || e).slice(0, 160)}));
   if (m.t === 'hear') line = line.then(async () => { try { await load(); say('text', {id: m.id, ...await hear(m.pcm, m.sr)}); } catch (e) { say('text', {id: m.id, text: '', bad: String(e?.message || e).slice(0, 160)}); } });
 };
+}
