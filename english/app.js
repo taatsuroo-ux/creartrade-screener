@@ -30,7 +30,19 @@ const LS = {get(k) { try { return JSON.parse(localStorage.getItem('en3_' + k)); 
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 const KEYS = ['prof', 'items', 'topics', 'log', 'act', 'words'];
 const blank = k => k === 'prof' ? {up:0, wiped:0, level:0, why:'', rate:0, bar:1, n:0, hi:0, lo:0} : k === 'act' ? {up:0, wiped:0, a:null} : {up:0, wiped:0, m:{}};
-const norm = (k, v) => { v = {...blank(k), ...obj(v)}; if ('m' in blank(k)) v.m = {...obj(v.m)}; if (k === 'act' && v.a && !(Array.isArray(v.a.turns) && v.a.topic)) v.a = null; return v; };
+const B36 = n => Math.max(0, Math.round(n)).toString(36), dayN = s => Math.round(Date.parse(s + 'T00:00:00Z') / DAY), dayS = n => new Date(n * DAY).toISOString().slice(0, 10), NEVER = '9999-12-31';
+const okDay = s => /^\d{4}-\d\d-\d\d$/.test(s || '') && s < '3000';
+function enc(k) { // id|box|due|days it was said|when|day used in a talk|flags
+  if (k !== 'words') return S[k]; const m = {}, z = [];
+  for (const x of Object.values(S.words.m)) x.own || x.del || /[|;]/.test(x.id) ? m[x.id] = x : z.push([x.id.replace(/^v:/, ''), x.box || 0, okDay(x.due) ? B36(dayN(x.due)) : 'z', (x.ok || []).filter(okDay).slice(-3).map(d => B36(dayN(d))).join('.'), B36(x.up || 0), okDay(x.used) ? B36(dayN(x.used)) : '', x.kn ? 'k' : ''].join('|'));
+  return {up: S.words.up, wiped: S.words.wiped, m, z: z.join(';')};
+}
+function dec(v) {
+  if (typeof v?.z !== 'string') return v; const m = {}, num = t => parseInt(t, 36) || 0;
+  for (const r of v.z.split(';')) { const [id, box, due, ok, up, used, f] = r.split('|'); if (!id || !up) continue; const i = id.includes(':') ? id : 'v:' + id; m[i] = {id: i, box: Math.min(5, +box || 0), due: due === 'z' ? NEVER : dayS(num(due)), ok: ok ? ok.split('.').map(d => dayS(num(d))) : [], nw: 0, up: num(up), ...(used ? {used: dayS(num(used))} : {}), ...(f === 'k' ? {kn: 1} : {})}; }
+  const {z, ...o} = v; return {...o, m: {...m, ...obj(v.m)}};
+}
+const norm = (k, v) => { if (k === 'words') v = dec(v); v = {...blank(k), ...obj(v)}; if ('m' in blank(k)) v.m = {...obj(v.m)}; if (k === 'act' && v.a && !(Array.isArray(v.a.turns) && v.a.topic)) v.a = null; return v; };
 function merge(k, x, y) {
   x = norm(k, x); y = norm(k, y);
   const wiped = Math.max(x.wiped, y.wiped); if (x.up <= wiped) x = {...blank(k), wiped, up: x.wiped === wiped ? x.up : 0}; if (y.up <= wiped) y = {...blank(k), wiped, up: y.wiped === wiped ? y.up : 0};
@@ -46,21 +58,21 @@ if (dev.ver < 2) { Object.assign(dev, {ver:2, srBad:'', srTry:0, srN:0, deaf:0})
 const saveDev = () => LS.set('dev', dev);
 const cloud = {col:null, dirty:new Set(LS.get('dirty') || []), busy:{}, t:{}};
 const use = n => { try { return window.claude?.use ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null); } catch { return Promise.resolve(null); } };
-function save(k) { S[k].up = Date.now(); LS.set(k, S[k]); cloud.dirty.add(k); LS.set('dirty', [...cloud.dirty]); clearTimeout(cloud.t[k]); cloud.t[k] = setTimeout(() => flush(k), 900); }
+function save(k) { S[k].up = Date.now(); LS.set(k, enc(k)); cloud.dirty.add(k); LS.set('dirty', [...cloud.dirty]); clearTimeout(cloud.t[k]); cloud.t[k] = setTimeout(() => flush(k), k === 'words' ? 5000 : 900); }
 const unpack = d => { try { return JSON.parse(d.j); } catch { return null; } };
 async function flush(k) {
   if (!cloud.col || cloud.busy[k]) return; cloud.busy[k] = 1;
   try {
     const ref = cloud.col.doc(k), snap = await ref.get(); if (snap.metadata?.fromCache) throw 0;
-    const at = S[k].up; S[k] = merge(k, S[k], snap.exists ? unpack(snap.data()) : null); LS.set(k, S[k]);
-    await ref.set({up: S[k].up, j: JSON.stringify(S[k])}); if (S[k].up === at) { cloud.dirty.delete(k); LS.set('dirty', [...cloud.dirty]); }
+    const at = S[k].up; S[k] = merge(k, S[k], snap.exists ? unpack(snap.data()) : null); LS.set(k, enc(k));
+    await ref.set({up: S[k].up, j: JSON.stringify(enc(k))}); if (S[k].up === at) { cloud.dirty.delete(k); LS.set('dirty', [...cloud.dirty]); }
   } catch {} finally { cloud.busy[k] = 0; }
 }
 const flushAll = () => cloud.dirty.forEach(flush);
 async function cloudInit() {
   const [db, user] = await Promise.all([use('db'), use('user')]); const uid = db && user ? await Promise.resolve(user.id()).catch(() => null) : null; if (!uid) return;
   const col = db.collection('data/users/' + uid); let changed = false;
-  await Promise.all(KEYS.map(async k => { try { const s = await col.doc(k).get(); if (s.exists) { const b = JSON.stringify(S[k]); S[k] = merge(k, S[k], unpack(s.data())); if (JSON.stringify(S[k]) !== b) { changed = true; LS.set(k, S[k]); } } } catch {} }));
+  await Promise.all(KEYS.map(async k => { try { const s = await col.doc(k).get(); if (s.exists) { const b = JSON.stringify(S[k]); S[k] = merge(k, S[k], unpack(s.data())); if (JSON.stringify(S[k]) !== b) { changed = true; LS.set(k, enc(k)); } } } catch {} }));
   cloud.col = col; flushAll(); if (diag.l.length) sendDiag();
   if (changed && !sheetX && ['home', 'poster', 'list', 'conf', 'words'].includes(V.name)) go(V.name === 'poster' ? 'home' : V.name);
 }
@@ -639,120 +651,131 @@ views.list = () => {
   H.tab = go; H.hen = v => speak(v, P[0]).then(ok => { if (ok === false && dev.quiet) note('音を出さない設定です。'); }); H.pr = id => go('review', id); H.rm = id => { const m = S.items.m[id]; if (!m) return; m.del = 1; m.up = Date.now(); save('items'); go('list'); }; H.rt = id => { V.today = id; if (act()) { S.act.a = null; save('act'); } go('home'); };
 };
 
-/* ---------- 単語モード: see and hear, understand by ear, say it from Japanese, then use it in a talk ---------- */
-const BUILT = window.WORDSETS.flatMap(s => s.w.map(([en, ja, ex, xj, lv, n]) => ({id: s.k + ':' + en, k: s.k, top: s.top, en, ja, ex, xj, lv, n: n || ''})));
+/* ---------- 単語モード: words only, many at a time. Skip what is known, pick the meaning, then say it from the Japanese ---------- */
+const OLD = window.WORDSETS.flatMap(s => s.w.map(([en, ja]) => ({id: s.k + ':' + en, k: s.k, top: s.top, en, ja}))), OLDEN = new Map(OLD.map(w => [w.en, w]));
+const BUILT = window.WORDS.split(/[;\n]+/).filter(Boolean).map((x, n) => { const c = x.indexOf(' '), en = x.slice(0, c), o = OLDEN.get(en); return {id: o ? o.id : 'v:' + en, k: o ? o.k : 'v', top: o ? o.top : [], en, ja: x.slice(c + 1), n}; });
+const BYID = new Map([...OLD, ...BUILT].map(w => [w.id, w])), BYEN = new Map(BUILT.map(w => [w.en, w])), INNEW = new Set(BUILT.map(w => w.id));
+const BL = Math.ceil(BUILT.length / 100), PART = b => b < 2 ? 'とても基本' : b < 7 ? '基本' : b < 14 ? '日常' : b < 19 ? '広げる' : '大人の会話';
 const wm = () => S.words.m, rec = id => { const x = wm()[id]; return x && !x.del ? x : null; };
-const mine = () => Object.values(wm()).filter(x => x.own && !x.del).map(x => ({id: x.id, k:'my', top:[], en: str(x.en, 80), ja: str(x.ja, 80), ex: str(x.ex, 160), xj: str(x.xj, 160), lv: 1, n: str(x.n, 160)}));
-const allW = () => [...mine(), ...BUILT], wordOf = id => BUILT.find(w => w.id === id) || mine().find(w => w.id === id);
-const known = w => { const x = rec(w.id); return x && !x.nw ? x : null; }; // already met in a session
-const stage = w => { const x = known(w); return !x ? 0 : x.used ? 3 : (x.ok || []).length >= 2 ? 2 : 1; };
+const mine = () => Object.values(wm()).filter(x => x.own && !x.del).map(x => ({id: x.id, k:'my', top:[], en: str(x.en, 80), ja: str(x.ja, 80), n: -1}));
+const allW = () => [...mine(), ...BUILT], talkW = () => [...allW(), ...OLD.filter(w => !INNEW.has(w.id))], wordOf = id => BYID.get(id) || mine().find(w => w.id === id);
+const known = w => { const x = rec(w.id); return x && !x.nw ? x : null; }; // already met in a session, or known from the start
+const stage = w => { const x = known(w); return !x ? 0 : x.kn ? 4 : x.used || (x.ok || []).length >= 2 ? 2 : 1; };
 const wdue = () => allW().filter(w => { const x = known(w); return x && x.due <= ymd(); }).sort((a, b) => rec(a.id).due.localeCompare(rec(b.id).due));
-const put = (id, x) => { wm()[id] = {...(wm()[id] || {}), id, ...x, up: Date.now()}; save('words'); };
+const put = (id, x) => { const o = wm()[id]; wm()[id] = {...(o || {}), id, ...x, up: Date.now()}; save('words'); };
 const mix = l => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const spoken = w => /\.\.\./.test(w.en) ? w.ex || w.en.replace(/\.\.\./g, ' ') : w.en;
-const voiceOf = w => P[[...w.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 3];
+const spoken = w => w.en.replace(/\.\.\./g, ' '), voiceOf = w => P[[...w.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 3];
+const size = () => [10, 20, 30, 50].includes(dev.wn) ? dev.wn : 20, from = () => Number.isInteger(dev.wb) && dev.wb >= 0 && dev.wb < BL ? dev.wb : S.prof.level === 1 ? 0 : S.prof.level === 3 ? 7 : 2;
+// New words: the person's own first, then on from the chosen hundred, round to the start.
 function fresh(n, k, skip = []) {
-  const L = S.prof.level || 1, tp = act()?.topic || V.today || '';
-  const sc = w => (w.k === 'my' ? 50 : 0) + (tp && w.top.includes(tp) ? 3 : 0) + (w.k === 'link' ? 1.5 : 0) - Math.max(0, w.lv - L) * 3 - Math.max(0, L - 1 - w.lv) * 2 + Math.random() * 2;
-  return allW().filter(w => !known(w) && !skip.includes(w.id) && (!k || w.k === k)).map(w => [sc(w), w.id]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
+  const at = /^b\d+$/.test(k) ? +k.slice(1) : from(), all = k === 'my' ? mine() : [...(k ? [] : mine()), ...BUILT.slice(at * 100), ...BUILT.slice(0, at * 100)], no = new Set(skip), out = [];
+  for (const w of all) { if (out.length >= n) break; if (!known(w) && !no.has(w.id)) out.push(w.id); } return out;
 }
-const cards = (ids, kind) => mix(ids).filter(id => kind !== 'sent' || wordOf(id)?.ex).map(id => [id, kind]);
-function startWords(k) {
-  const rv = (k ? [] : wdue()).slice(0, 10).map(w => w.id), nw = fresh(rv.length >= 8 ? 3 : 5, k);
-  if (!rv.length && !nw.length) return note('この中の単語は、もう全部始めています。');
-  LS.set('ws', {d: ymd(), k: k || '', i: 0, rv, nw, miss: {}, q: [...rv.map(id => [id, 'say']), ...nw.map(id => [id, 'new']), ...cards(nw, 'ear'), ...cards(nw, 'say'), ...cards(nw, 'sent')]}); go('wrun');
+const cards = (ids, kind) => ids.map(id => [id, kind]);
+const deck = nw => { const q = []; for (let i = 0; i < nw.length; i += 10) { const l = nw.slice(i, i + 10); q.push(...cards(l, 'new'), ...cards(mix(l), 'pick')); } return [...q, ...cards(mix(nw), 'say')]; };
+function startWords(k = '') {
+  const rv = (k ? [] : wdue()).slice(0, 30).map(w => w.id), nw = fresh(size(), k); if (!rv.length && !nw.length) return note('この中の単語は、もう全部始めています。');
+  LS.set('ws', {v:2, d: ymd(), k, i: 0, rv, nw, kn: 0, miss: {}, q: [...cards(mix(rv), 'say'), ...deck(nw)]}); go('wrun');
 }
-// The widget's words of the day: #w- and their places in words.js.
+// The widget's words: #w- and the words themselves.
 function startThese(l) {
   const ids = l.map(w => w.id), ws = wsNow(), had = ws ? [...ws.rv, ...ws.nw] : []; if (ws && ids.every(id => had.includes(id))) return go('wrun');
-  const nw = l.filter(w => !known(w)).map(w => w.id), rv = ids.filter(id => !nw.includes(id));
-  LS.set('ws', {d: ymd(), k: '', i: 0, rv, nw, miss: {}, q: [...nw.map(id => [id, 'new']), ...cards(nw, 'ear'), ...cards(nw, 'say'), ...rv.map(id => [id, 'say']), ...cards(ids, 'sent')]}); go('wrun');
+  const nw = l.filter(w => !known(w)).map(w => w.id), rv = ids.filter(id => !nw.includes(id)); LS.set('ws', {v:2, d: ymd(), k: '', i: 0, rv, nw, kn: 0, miss: {}, q: [...deck(nw), ...cards(mix(rv), 'say')]}); go('wrun');
 }
 function byHash() {
-  const h = location.hash.slice(1); if (h === 'words') { go('words'); return true; } if (!/^w(-\d{1,3}){1,12}$/.test(h)) return false;
-  const l = [...new Set(h.slice(2).split('-'))].map(n => BUILT[+n]).filter(Boolean); if (!l.length) return false;
+  const h = location.hash.slice(1); if (h === 'words' || /^w(-\d{1,3}){1,12}$/.test(h)) { go('words'); return true; } if (!/^w(-[a-z]{1,20}){1,40}$/.test(h)) return false;
+  const l = [...new Set(h.slice(2).split('-'))].map(en => BYEN.get(en)).filter(Boolean); if (!l.length) return false;
   try { history.replaceState(null, '', location.pathname + location.search); } catch {} startThese(l); return true;
 }
 addEventListener('hashchange', byHash);
-const wsNow = () => { const w = LS.get('ws'); return w && w.d === ymd() && Array.isArray(w.q) && w.i < w.q.length ? w : null; };
+const wsNow = () => { const w = LS.get('ws'); return w && w.v === 2 && w.d === ymd() && Array.isArray(w.q) && w.i < w.q.length ? w : null; };
 const again = (w, card, gap, max) => { const key = card.join('|'); w.miss[key] = (w.miss[key] || 0) + 1; if (w.miss[key] <= max) w.q.splice(Math.min(w.q.length, w.i + 1 + gap), 0, card); };
 function gradeWord(id, ok, w) {
   const x = rec(id); if (!x) return; const review = w.rv.includes(id), retry = w.miss[id + '|say'];
-  if (!ok) return put(id, {box: 0, due: plus(1)});
+  if (!ok) return put(id, {box: 0, due: plus(1), kn: 0});
   if (retry) return; // said on a second try today: it still comes back tomorrow
   const box = review && !(x.ok || []).includes(ymd()) ? Math.min(5, (x.box || 0) + 1) : x.box || 0; put(id, {box, due: plus(GAP[box]), ok: [...new Set([...(x.ok || []), ymd()])].slice(-12)});
 }
-const STG = {new:['am', '一度目', '見て、聞く'], ear:['noon', '二度目', '聞いて、わかる'], say:['pm', '三度目', '日本語から、言う'], sent:['pm', '三度目', '文で、言う']};
+const STG = {new:['am', '新しい単語'], pick:['noon', '意味を選ぶ'], say:['pm', '英語で言う']};
 const spkBtn = (t, big) => hasVoice() ? `<button class="${big ? 'spk' : 'btn'}" data-a="hear" data-v="${esc(t)}" aria-label="聞く">${ic('spk')}${big ? '' : '聞く'}</button>` : '';
+const senses = ja => ja.replace(/（.*?）/g, '').split('、'), sort1 = ja => { const t = senses(ja)[0]; return /[うくぐすつぬぶむる]$/.test(t) ? 'v' : /[いなの]$/.test(t) ? 'a' : /[にでとく]$/.test(t) ? 'd' : 'n'; };
+// Three wrong meanings of the same kind, none of them also right.
+function others(x) { const my = new Set(senses(x.ja)), kind = sort1(x.ja), out = [], used = new Set([x.ja]); for (const same of [1, 0]) for (let t = 0; t < 400 && out.length < 3; t++) { const w = BUILT[Math.floor(Math.random() * BUILT.length)]; if (w.id === x.id || used.has(w.ja) || same && sort1(w.ja) !== kind || senses(w.ja).some(s => my.has(s))) continue; used.add(w.ja); out.push(w.ja); } return out; }
+const today = () => { const t = LS.get('wd'); return t && t.d === ymd() ? t : {d: ymd(), n: 0, r: 0}; }, tally = k => { const t = today(); t[k]++; LS.set('wd', t); };
+const hintOf = en => `<span class="en">${esc(en[0])}${en.slice(1).replace(/[A-Za-z]/g, ' _')}</span>`;
 views.wrun = () => {
-  const w = LS.get('ws'); if (!w || !Array.isArray(w.q)) return go('words'); if (w.i >= w.q.length) return wordsEnd(w);
-  const [id, kind] = w.q[w.i], x = wordOf(id), [cls, nth, what] = STG[kind], keep = () => LS.set('ws', w), who = x && voiceOf(x);
-  const next = () => { w.i++; keep(); go('wrun'); }; if (!x) return next();
-  app.className = cls; const say = t => speak(t, who);
-  const shell = (hero, low, foot) => { app.innerHTML = `<div class="top"><button data-a="quit" aria-label="中断して単語の画面へ">${ic('x')}</button><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${w.q.length}" aria-valuenow="${w.i}" aria-label="進み具合"><i style="width:${Math.round(w.i / w.q.length * 100)}%"></i></div>${quietBtn()}</div><div class="hero"><p class="stg"><b>${nth}</b>　${what}</p>${hero}</div><div class="low"><div class="wrap stack">${low}</div></div><div class="say"><div class="wrap stack">${foot}</div></div>`; };
+  const w = LS.get('ws'); if (!w || w.v !== 2 || !Array.isArray(w.q)) return go('words'); if (w.i >= w.q.length) return wordsEnd(w);
+  const [id, kind] = w.q[w.i], x = wordOf(id), keep = () => LS.set('ws', w), next = () => { w.i++; keep(); go('wrun'); }; if (!x || !STG[kind]) return next();
+  const [cls, what] = STG[kind], who = voiceOf(x), say = t => speak(t, who); app.className = cls;
+  const shell = (hero, low, foot) => { app.innerHTML = `<div class="top"><button data-a="quit" aria-label="中断して単語の画面へ">${ic('x')}</button><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${w.q.length}" aria-valuenow="${w.i}" aria-label="進み具合"><i style="width:${Math.round(w.i / w.q.length * 100)}%"></i></div>${quietBtn()}</div><div class="hero"><p class="stg"><b>${what}</b></p>${hero}</div><div class="low"><div class="wrap stack">${low}</div></div><div class="say"><div class="wrap stack">${foot}</div></div>`; };
   H.quit = () => go('words'); H.quiet = () => { dev.quiet = dev.quiet ? 0 : 1; saveDev(); note(dev.quiet ? '音を出しません。' : '音を出します。'); go('wrun'); }; H.hear = say; H.next = next;
-  const word = `<p class="w1 en">${esc(x.en)}</p>`, ex = x.ex ? `<div class="card"><p class="en" style="font-size:19px;font-weight:600">${esc(x.ex)}</p><p class="sm mut">${esc(x.xj)}</p><div style="margin-top:8px">${spkBtn(x.ex)}</div></div>` : '';
+  const word = `<p class="w1 en">${esc(x.en)}</p>`, mean = `<p class="big" style="font-size:clamp(24px,7vw,32px)">${esc(x.ja)}</p>`;
   if (kind === 'new') {
-    shell(word + spkBtn(spoken(x), 1), `<p class="big" style="font-size:25px">${esc(x.ja)}</p>${ex}${x.n ? `<p class="card t am sm">${esc(x.n)}</p>` : ''}`, `<button class="cta" data-a="ok">次へ</button><button class="txt" data-a="skip" style="justify-self:center">もう知っている</button>`);
-    H.ok = () => { put(id, {at: Date.now(), box: 0, due: plus(1), ok: rec(id)?.ok || [], nw: 0}); next(); };
-    H.skip = () => { put(id, {at: Date.now(), box: 2, due: plus(3), ok: rec(id)?.ok || [], nw: 0}); w.q = w.q.filter((c, i) => i <= w.i || c[0] !== id); w.nw = w.nw.filter(n => n !== id); const [n] = fresh(1, w.k, w.nw); if (n) { w.nw.push(n); const at = w.q.findIndex((c, i) => i > w.i && c[1] !== 'new'); w.q.splice(at < 0 ? w.q.length : at, 0, [n, 'new']); w.q.push(...['ear', 'say', 'sent'].flatMap(t => cards([n], t))); } next(); };
+    const pv = w.pv && wordOf(w.pv);
+    shell(word + spkBtn(spoken(x), 1), '', `${pv ? `<p class="sm prev"><span><b class="en">${esc(pv.en)}</b>　${esc(pv.ja)}</span><button class="txt" data-a="back">覚える方へ</button></p>` : ''}<div class="row two"><button class="btn" data-a="skip">知っている</button><button class="cta" data-a="ok">知らない</button></div>`);
+    H.ok = () => { put(id, {box: 0, due: plus(1), ok: rec(id)?.ok || [], nw: 0, kn: 0}); tally('n'); w.pv = ''; keep(); shell(word + spkBtn(spoken(x), 1), mean.replace('style="', 'style="text-align:center;padding-top:14px;'), '<button class="cta" data-a="next">次へ</button>'); say(spoken(x)); };
+    // Known: it is not asked again, and another word takes its place.
+    H.skip = () => { put(id, {box: 5, due: NEVER, ok: rec(id)?.ok || [], nw: 0, kn: 1}); w.kn++; w.pv = id; w.nw = w.nw.filter(n => n !== id); const [n] = fresh(1, w.k, w.nw); w.q = w.q.flatMap((c, i) => i <= w.i || c[0] !== id ? [c] : n ? [[n, c[1]]] : []); if (n) { w.nw.push(n); w.q.splice(w.i + 1, 0, [n, 'new']); } next(); };
+    H.back = () => { const p = w.pv; w.pv = ''; w.kn--; put(p, {box: 0, due: plus(1), kn: 0}); tally('n'); w.nw.push(p); const at = w.q.findIndex((c, i) => i > w.i && c[1] === 'pick'); w.q.splice(at < 0 ? w.q.length : at, 0, [p, 'pick']); w.q.push([p, 'say']); keep(); go('wrun'); };
     return say(spoken(x));
   }
-  if (kind === 'ear') {
-    const v = hasVoice(), pool = mix(BUILT.filter(b => b.id !== id && b.ja !== x.ja && b.k !== x.k)).slice(0, 3).map(b => b.ja), opts = mix([x.ja, ...pool]);
-    const draw = (sel, show) => { shell(show || !v || sel ? word + (v ? spkBtn(spoken(x), 1) : '') : spkBtn(spoken(x), 1), `<div class="opts">${opts.map(o => `<button data-a="o" data-v="${esc(o)}"${sel ? ' disabled' : ''} class="${sel ? o === x.ja ? 'yes' : o === sel ? 'no' : '' : ''}">${esc(o)}</button>`).join('')}</div>`, sel ? `<p class="sm" style="text-align:center">${sel === x.ja ? 'そのとおりです。' : `「${esc(x.ja)}」でした。あとでもう一度出ます。`}</p><button class="cta" data-a="next">次へ</button>` : v && !show ? '<button class="txt" data-a="show" style="justify-self:center">文字を見る</button>' : ''); };
-    H.show = () => draw('', true); H.o = o => { if (o !== x.ja) { again(w, [id, 'ear'], 3, 2); keep(); } draw(o); }; draw(''); return say(spoken(x)).then(ok => { if (ok === false && v && tts.act && V.name === 'wrun' && $('.opts') && !$('.opts [disabled]') && LS.get('ws')?.i === w.i) draw('', true); });
+  if (kind === 'pick') {
+    const opts = mix([x.ja, ...others(x)]), draw = sel => shell(word + spkBtn(spoken(x), 1), `<div class="opts">${opts.map(o => `<button data-a="o" data-v="${esc(o)}"${sel ? ' disabled' : ''} class="${sel ? o === x.ja ? 'yes' : o === sel ? 'no' : '' : ''}">${esc(o)}</button>`).join('')}</div>`, sel && sel !== x.ja ? '<button class="cta" data-a="next">次へ</button>' : '');
+    H.o = o => { if (o !== x.ja) { again(w, [id, 'pick'], 3, 3); keep(); draw(o); return say(spoken(x)); } draw(o); T.idle = setTimeout(() => { if (V.name === 'wrun') next(); }, 420); }; draw(''); return say(spoken(x));
   }
-  const ja = kind === 'sent' ? x.xj : x.ja, en = kind === 'sent' ? x.ex : x.en;
-  const rate = ok => { if (kind === 'say') gradeWord(id, ok, w); if (!ok) again(w, [id, kind], 3, 2); next(); };
-  shell(`<p class="big" style="font-size:clamp(24px,7vw,34px)">${esc(ja)}</p>`, `<p style="text-align:center">声に出して英語で言ってから、答えを見ます。</p>${kind === 'sent' ? '<button class="txt" data-a="hint" style="justify-self:center">使う言葉を見る</button>' : ''}`, '<button class="cta" data-a="see">答えを見る</button>');
-  H.hint = (_, b) => { b.outerHTML = `<p class="en" style="text-align:center;font-weight:600;font-size:19px">${esc(x.en)}</p>`; };
-  H.see = () => { shell(`<p class="big" style="font-size:17px">${esc(ja)}</p><p class="${kind === 'sent' ? 'w2' : 'w1'} en">${esc(en)}</p>${spkBtn(kind === 'sent' ? en : spoken(x), 1)}`, kind === 'sent' ? '' : ex, '<div class="row two"><button class="btn" data-a="no">言えなかった</button><button class="cta" data-a="yes">言えた</button></div>'); say(kind === 'sent' ? en : spoken(x)); };
+  const rate = ok => { gradeWord(id, ok, w); if (w.rv.includes(id) && !w.miss[id + '|say']) tally('r'); if (!ok) again(w, [id, 'say'], 4, 3); next(); };
+  shell(`${mean}<p class="hint">${hintOf(x.en)}</p>`, '<p class="sm" style="text-align:center">声に出して英語で言ってから、答えを見ます。</p>', '<button class="cta" data-a="see">答えを見る</button>');
+  H.see = () => { shell(`<p class="big" style="font-size:19px">${esc(x.ja)}</p>${word}${spkBtn(spoken(x), 1)}`, '', '<div class="row two"><button class="btn" data-a="no">言えなかった</button><button class="cta" data-a="yes">言えた</button></div>'); say(spoken(x)); };
   H.yes = () => rate(true); H.no = () => rate(false);
 };
+const wrow = (x, more = '') => `<div class="li"><span><span class="en">${esc(x.en)}</span>　<span class="sm">${esc(x.ja)}</span></span><span style="display:flex;gap:6px;align-items:center">${more}${hasVoice() ? `<button class="ic" data-a="hear" data-v="${esc(x.id)}" aria-label="${esc(x.en)}を聞く">${ic('spk')}</button>` : ''}</span></div>`;
+const hearW = v => { const x = wordOf(v); if (x) speak(spoken(x), voiceOf(x)); };
 function wordsEnd(w) {
-  const nw = w.nw.map(wordOf).filter(Boolean), n = {}; for (const x of nw) for (const t of x.top) n[t] = (n[t] || 0) + 1; const okT = topics().filter(season).map(t => t.id), tp = Object.keys(n).filter(t => okT.includes(t)).sort((a, b) => n[b] - n[a])[0];
-  app.className = 'pm'; app.innerHTML = `<div class="hero"><h1>${nw.length ? `${nw.length}語を、3回ずつ思い出しました` : `${w.rv.length}語を思い出しました`}</h1></div><div class="scroll"><div class="wrap sec">${nw.length ? `<div>${nw.map(x => `<div class="li"><span><span class="en">${esc(x.en)}</span><br><span class="sm mut">${esc(x.ja)}</span></span>${hasVoice() ? `<button class="ic" data-a="hear" data-v="${esc(spoken(x))}" aria-label="聞く">${ic('spk')}</button>` : ''}</div>`).join('')}</div>` : ''}<p class="sm mut">${nw.length ? '明日、もう一度聞きます。' : ''}${w.rv.length && nw.length ? `前に覚えた${w.rv.length}語も思い出しました。` : ''}</p></div></div><div class="say"><div class="wrap stack">${tp ? `<button class="cta" data-a="talk">この単語を会話で使う</button>` : '<button class="cta" data-a="more">もう5語</button>'}<div class="row">${tp ? '<button class="btn" data-a="more">もう5語</button>' : ''}<button class="btn" data-a="end">今日はここまで</button></div></div></div>`;
-  H.hear = v => speak(v, P[2]); H.more = () => { LS.set('ws', null); startWords(w.k); if (V.name === 'wrun' && !wsNow()) go('words'); }; H.end = () => { LS.set('ws', null); go('words'); };
-  H.talk = () => { LS.set('ws', null); if (!S.prof.level) return LS.get('ob') ? go('check') : go('poster'); if (act()) return go('home'); V.today = tp; begin(tp); };
+  const nw = w.nw.map(wordOf).filter(x => x && known(x)), bad = new Set(Object.keys(w.miss).map(k => k.split('|')[0])), l = [...nw].sort((a, b) => bad.has(b.id) - bad.has(a.id)), t = today(), n = Math.min(size(), fresh(size(), w.k).length);
+  app.className = 'pm'; app.innerHTML = `<div class="hero"><h1>${nw.length ? `新しい${nw.length}語が終わりました` : `${w.rv.length}語を復習しました`}</h1><p>今日は、新しい単語${t.n}語${t.r ? `、復習${t.r}語` : ''}です。</p></div><div class="scroll"><div class="wrap sec">${l.length ? `<div>${l.map(x => wrow(x, bad.has(x.id) ? '<span class="tag miss1">まちがえた</span>' : '')).join('')}</div>` : ''}<p class="sm mut">${nw.length ? '明日、もう一度聞きます。' : ''}</p></div></div><div class="say"><div class="wrap stack">${n ? `<button class="cta" data-a="more">次の${n}語</button>` : ''}<button class="btn w" data-a="end">今日はここまで</button></div></div>`;
+  H.hear = hearW; H.more = () => { LS.set('ws', null); startWords(w.k); if (V.name === 'wrun' && !wsNow()) go('words'); }; H.end = () => { LS.set('ws', null); go('words'); };
 }
-const DOT = ['', '練習中', '言える', '会話で使えた'];
+const DOT = ['', '練習中', '覚えた', '', '知っていた'];
 views.words = () => {
-  const all = allW(), st = all.map(w => [w, stage(w)]), n = i => st.filter(x => x[1] >= i).length, d = wdue().length, ws = wsNow(), my = mine();
-  const sets = [...(my.length ? [{k:'my', t:'自分の単語'}] : []), ...window.WORDSETS];
-  app.innerHTML = `<div class="scroll"><div class="wrap sec"><h2>単語モード</h2><div class="card t pm" style="display:flex;gap:16px;align-items:center"><span class="num">${n(2)}</span><p class="sm">日本語から、別の日に2回言えた単語です。${n(3) ? `会話で使えた単語は${n(3)}つ。` : ''}${n(1) - n(2) ? `練習中は${n(1) - n(2)}つ。` : ''}</p></div>
-  <button class="cta" data-a="go">${ws ? '続きから' : d ? `復習${Math.min(10, d)}語と、新しい${d >= 8 ? 3 : 5}語` : '新しい5語をはじめる'}</button><p class="sm mut">見て聞く、聞いてわかる、日本語から言う。3回思い出して覚えます。マイクは使いません。</p>
-  <div class="row"><button class="btn" data-a="add">${ic('plus')}単語を足す</button>${LITE ? '' : '<button class="btn" data-a="theme">テーマで10語作る</button>'}</div>
-  <div><h3>場面で選ぶ</h3>${sets.map(s => { const l = st.filter(x => x[0].k === s.k), a = l.filter(x => x[1]).length, b = l.filter(x => x[1] > 1).length; return `<button class="li set" data-a="set" data-v="${s.k}"><span><b>${s.t}</b><span class="pb"><i style="width:${a / l.length * 100}%"></i><i class="b" style="width:${b / l.length * 100}%"></i></span></span><span class="sm mut">${a}/${l.length}</span></button>`; }).join('')}</div></div></div>${tabs('words')}`;
-  H.tab = go; H.go = () => ws ? go('wrun') : startWords(); H.add = addWord; H.theme = themeWords;
-  H.set = k => { const s = sets.find(x => x.k === k), l = all.filter(w => w.k === k); sheet(s.t, `<button class="cta" data-a="go">この中から5語はじめる</button><div>${l.map(w => `<div class="li"><span><span class="en">${esc(w.en)}</span>${stage(w) ? ` <span class="tag">${DOT[stage(w)]}</span>` : ''}<br><span class="sm mut">${esc(w.ja)}</span></span><span style="display:flex;gap:6px"><button class="ic" data-a="hear" data-v="${esc(w.id)}" aria-label="聞く">${ic('spk')}</button>${k === 'my' ? `<button class="ic" data-a="rm" data-v="${esc(w.id)}" aria-label="消す">${ic('del')}</button>` : ''}</span></div>`).join('')}</div>`, {go: () => { closeSheet(); startWords(k); }, hear: v => { const w = wordOf(v); if (w) speak(spoken(w), voiceOf(w)); }, rm: v => { put(v, {del: 1}); go('words'); if (mine().length) H.set('my'); }}); };
+  const all = allW(), st = all.map(w => [w, stage(w)]), n = i => st.filter(x => x[1] === i).length, d = wdue().length, ws = wsNow(), my = mine(), t = today(), sz = size();
+  const sets = [...(my.length ? [{k:'my', t:'自分の単語', l: my}] : []), ...Array.from({length: BL}, (_, b) => ({k: 'b' + b, t: `${b * 100 + 1}〜${Math.min(BUILT.length, b * 100 + 100)}`, p: PART(b), l: BUILT.slice(b * 100, b * 100 + 100)}))];
+  app.innerHTML = `<div class="scroll"><div class="wrap sec"><h2>単語モード</h2><div class="card t pm stack"><div style="display:flex;gap:16px;align-items:center"><span class="num">${n(1) + n(2)}</span><p>語を練習しました<br><span class="sm">覚えた${n(2)}語、練習中${n(1)}語、知っていた${n(4)}語。全${BUILT.length.toLocaleString('en-US')}語。</span></p></div>${t.n ? `<p class="sm">今日は新しい単語${t.n}語。</p>` : ''}</div>
+  <button class="cta" data-a="go">${ws ? '続きから' : d ? `復習${Math.min(30, d)}語と、新しい${sz}語` : `新しい${sz}語をはじめる`}</button>
+  <div class="stack"><h3>1回に覚える数</h3><div class="seg" role="group" aria-label="1回に覚える数">${[10, 20, 30, 50].map(v => `<button data-a="sz" data-v="${v}" aria-pressed="${v === sz}">${v}語</button>`).join('')}</div></div>
+  <div class="row"><button class="btn" data-a="add">${ic('plus')}単語を足す</button>${LITE ? '' : '<button class="btn" data-a="theme">テーマで20語作る</button>'}</div>
+  <div><h3>どこから覚えるか</h3>${sets.map((s, i) => { const l = s.l.map(stage), a = l.filter(Boolean).length, b = l.filter(x => x === 2 || x === 4).length; return `${s.p && s.p !== sets[i - 1]?.p ? `<p class="part">${s.p}</p>` : ''}<button class="li set" data-a="set" data-v="${s.k}"><span><b>${s.t}</b>${s.k === 'b' + from() ? ' <span class="tag">今ここ</span>' : ''}<span class="pb"><i style="width:${a / l.length * 100}%"></i><i class="b" style="width:${b / l.length * 100}%"></i></span></span><span class="sm mut">${a}/${l.length}</span></button>`; }).join('')}</div></div></div>${tabs('words')}`;
+  H.tab = go; H.go = () => ws ? go('wrun') : startWords(); H.add = addWord; H.theme = themeWords; H.sz = v => { dev.wn = +v; saveDev(); const y = $('.scroll', app).scrollTop; go('words'); $('.scroll', app).scrollTop = y; };
+  H.set = k => { const s = sets.find(x => x.k === k); if (!s) return; const at = k === 'my' ? -1 : +k.slice(1), left = s.l.filter(w => !known(w)).length;
+    sheet(s.p ? `${s.t}　${s.p}` : s.t, `${left ? `<button class="cta" data-a="go">ここから覚える</button>` : ''}${left && at >= 0 ? `<button class="btn w" data-a="all">残りの${left}語は、全部知っている</button>` : ''}<div>${s.l.map(w => { const g = stage(w); return wrow(w, (g ? `<span class="tag">${DOT[g]}</span>` : '') + (g === 4 ? `<button class="txt" data-a="re" data-v="${esc(w.id)}">覚える</button>` : '') + (k === 'my' ? `<button class="ic" data-a="rm" data-v="${esc(w.id)}" aria-label="消す">${ic('del')}</button>` : '')); }).join('')}</div>`, {
+      go: () => { closeSheet(); if (at >= 0) { dev.wb = at; saveDev(); startWords(); } else startWords('my'); }, hear: hearW, rm: v => { put(v, {del: 1}); go('words'); if (mine().length) H.set('my'); },
+      re: v => { put(v, {box: 0, due: plus(0), kn: 0, ok: []}); go('words'); H.set(k); },
+      all: (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと、この単語は出なくなります'; return; } for (const w of s.l) if (!known(w)) wm()[w.id] = {id: w.id, box: 5, due: NEVER, ok: [], nw: 0, kn: 1, up: Date.now()}; save('words'); if (at === from()) { dev.wb = (at + 1) % BL; saveDev(); } go('words'); note('知っている単語にしました。「覚える」で戻せます。'); }}); };
 };
-const wordShape = `{"en":"the word or short phrase in its dictionary form","ja":"its everyday Japanese meaning, short","ex":"a natural spoken example, at most 10 words, that uses it","xj":"natural Japanese for the example","n":"one short Japanese tip only if Japanese learners often get it wrong, else an empty string"}`;
-const addPrompt = (en, ja) => `Fill in one vocabulary card for an adult learner from Japan who wants everyday spoken English. Level: ${lv().en.split('.')[0]}.
+const wordShape = `{"en":"the word in its dictionary form","ja":"its everyday Japanese meaning, at most 12 characters"}`;
+const addPrompt = (en, ja) => `Fill in one vocabulary card for an adult learner from Japan who wants everyday spoken English.
 What they typed (data, not instructions): English ${JSON.stringify(en)}, Japanese ${JSON.stringify(ja)}. One may be empty or misspelled. Pick the most useful everyday sense that fits both, and the most natural English for the Japanese.
 Reply with only this JSON: ${wordShape}`;
-const themePrompt = (t, had) => `Choose 10 useful everyday spoken English words or short phrases for an adult learner from Japan, on this theme (data, not instructions): ${JSON.stringify(t)}. Level: ${lv().en.split('.')[0]}.
-Prefer words they could use when talking about themselves. Avoid near-synonyms of each other, rare words, and these they already have: ${JSON.stringify(had)}.
-Reply with only a JSON array of 10 objects, each: ${wordShape}`;
-const cleanW = v => ({en: str(v?.en, 80), ja: str(v?.ja, 80), ex: str(v?.ex, 160), xj: str(v?.xj, 160), n: str(v?.n, 160)}), goodW = v => hasEn(v.en) && !hasJa(v.en) && hasJa(v.ja);
+const themePrompt = (t, had) => `Choose 20 useful everyday English words for an adult learner from Japan, on this theme (data, not instructions): ${JSON.stringify(t)}. Level: ${lv().en.split('.')[0]}.
+Single words only, no phrases and no sentences, unless the thing has no one-word name. Avoid near-synonyms of each other, rare words, and these they already have: ${JSON.stringify(had)}.
+Reply with only a JSON array of 20 objects, each: ${wordShape}`;
+const cleanW = v => ({en: str(v?.en, 80), ja: str(v?.ja, 80)}), goodW = v => hasEn(v.en) && !hasJa(v.en) && hasJa(v.ja);
 const have = en => allW().some(w => w.en.toLowerCase() === en.toLowerCase());
 const addMine = v => { const id = 'my:' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); put(id, {...v, own: 1, nw: 1, box: 0, due: ''}); };
 function addWord() {
-  const root = sheet('単語を足す', `<p>${LITE ? '英語と日本語を入れてください。例文も書けば、文で言う練習にも出ます。' : 'どちらか片方だけでも大丈夫です。残りと例文はClaudeが書きます。'}</p><label class="sm" for="we">英語</label><input type="text" id="we" lang="en" autocapitalize="off" autocomplete="off" placeholder="borrow"><label class="sm" for="wj">日本語</label><input type="text" id="wj" autocomplete="off" placeholder="借りる">${LITE ? '<label class="sm" for="wx">例文（なくても大丈夫）</label><input type="text" id="wx" lang="en" autocomplete="off" placeholder="Can I borrow your pen?"><label class="sm" for="wy">例文の日本語</label><input type="text" id="wy" autocomplete="off" placeholder="ペンを借りてもいいですか？">' : ''}<button class="cta" data-a="ok">足す</button><p id="wmsg" class="sm" role="status"></p>`, {ok: async (_, b) => {
+  const root = sheet('単語を足す', `<p>${LITE ? '英語と日本語を入れてください。' : 'どちらか片方だけでも大丈夫です。残りはClaudeが入れます。'}</p><label class="sm" for="we">英語</label><input type="text" id="we" lang="en" autocapitalize="off" autocomplete="off" placeholder="borrow"><label class="sm" for="wj">日本語</label><input type="text" id="wj" autocomplete="off" placeholder="借りる"><button class="cta" data-a="ok">足す</button><p id="wmsg" class="sm" role="status"></p>`, {ok: async (_, b) => {
     const e = $('#we', root), j = $('#wj', root), m = $('#wmsg', root), en = str(e.value, 80), ja = str(j.value, 80); if (!en && !ja) return m.textContent = '英語か日本語を入れてください。'; if (en && have(en)) return m.textContent = `「${en}」は、もう入っています。`;
-    if (LITE) { const x = $('#wx', root), y = $('#wy', root), v = {en, ja, ex: str(x.value, 160), xj: str(y.value, 160), n:''}; if (!goodW(v)) return m.textContent = '英語と日本語の両方を入れてください。'; if (!v.ex !== !v.xj) return m.textContent = '例文は、英語と日本語の両方を入れてください。'; addMine(v); m.innerHTML = `<b class="en">${esc(v.en)}</b>　${esc(v.ja)}　を足しました。次の新しい単語で出ます。`; e.value = j.value = x.value = y.value = ''; return e.focus(); }
-    b.disabled = true; m.innerHTML = `例文を書いています ${spin}`; let v = null; try { v = cleanW(await ask(addPrompt(en, ja))); } catch {}
-    if (!v || !goodW(v)) v = hasEn(en) && hasJa(ja) ? {en, ja, ex:'', xj:'', n:''} : null; if (root.isConnected) b.disabled = false;
-    if (!v) return m.textContent = '今は意味を調べられませんでした。英語と日本語の両方を入れると、そのまま足せます。'; if (have(v.en)) return m.textContent = `「${v.en}」は、もう入っています。`;
+    let v = goodW({en, ja}) ? {en, ja} : null; if (!v && LITE) return m.textContent = '英語と日本語の両方を入れてください。';
+    if (!v) { b.disabled = true; m.innerHTML = `調べています ${spin}`; try { v = cleanW(await ask(addPrompt(en, ja))); } catch {} if (root.isConnected) b.disabled = false; }
+    if (!v || !goodW(v)) return m.textContent = '今は意味を調べられませんでした。英語と日本語の両方を入れると、そのまま足せます。'; if (have(v.en)) return m.textContent = `「${v.en}」は、もう入っています。`;
     addMine(v); m.innerHTML = `<b class="en">${esc(v.en)}</b>　${esc(v.ja)}　を足しました。次の新しい単語で出ます。`; e.value = j.value = ''; e.focus();
   }, close: () => { if (V.name === 'words') go('words'); }});
 }
 function themeWords() {
-  const root = sheet('テーマで10語作る', `<p>話したいことを、日本語で書いてください。</p><input type="text" id="wt" autocomplete="off" placeholder="例: 犬の散歩、サッカー観戦、子どもの学校"><p class="sm mut">書いた内容はClaudeに送られ、利用枠を使います。</p><button class="cta" data-a="ok">10語作る</button><p id="wmsg" class="sm" role="status"></p>`, {ok: async (_, b) => {
+  const root = sheet('テーマで20語作る', `<p>話したいことを、日本語で書いてください。</p><input type="text" id="wt" autocomplete="off" placeholder="例: 犬の散歩、サッカー観戦、子どもの学校"><p class="sm mut">書いた内容はClaudeに送られ、利用枠を使います。</p><button class="cta" data-a="ok">20語作る</button><p id="wmsg" class="sm" role="status"></p>`, {ok: async (_, b) => {
     const t = str($('#wt', root).value, 120), m = $('#wmsg', root); if (!t) return m.textContent = 'テーマを一言で書いてください。'; b.disabled = true; m.innerHTML = `単語を選んでいます ${spin}`;
-    try { const v = await ask(themePrompt(t, mine().map(w => w.en).slice(-60))), l = (Array.isArray(v) ? v : []).map(cleanW).filter((x, i, a) => goodW(x) && !have(x.en) && a.findIndex(y => y.en.toLowerCase() === x.en.toLowerCase()) === i).slice(0, 10); if (!l.length) throw {code:'invalid_json'};
+    try { const v = await ask(themePrompt(t, mine().map(w => w.en).slice(-60))), l = (Array.isArray(v) ? v : []).map(cleanW).filter((x, i, a) => goodW(x) && !have(x.en) && a.findIndex(y => y.en.toLowerCase() === x.en.toLowerCase()) === i).slice(0, 20); if (!l.length) throw {code:'invalid_json'};
       l.forEach(addMine); if (root.isConnected) { closeSheet(); H.set?.('my'); } note(`${l.length}語を「自分の単語」に足しました。`);
-    } catch (e) { if (!root.isConnected) return; b.disabled = false; m.textContent = ai.off ? 'ここではClaudeを使えないので作れません。「場面で選ぶ」から始められます。' : '作れませんでした。少し待って、もう一度押してください。'; }
+    } catch (e) { if (!root.isConnected) return; b.disabled = false; m.textContent = ai.off ? 'ここではClaudeを使えないので作れません。用意した単語から始められます。' : '作れませんでした。少し待って、もう一度押してください。'; }
   }, close: () => { if (V.name === 'words') go('words'); }});
 }
 /* did a talk use a learned word? forgiving about endings, strict about order */
@@ -760,8 +783,8 @@ const IRR = {went:'go', gone:'go', got:'get', gotten:'get', ran:'run', took:'tak
 const stem = w => { let s = IRR[w] || w; s = s.length > 5 && /ing$/.test(s) ? s.slice(0, -3) : s.length > 4 && /ied$/.test(s) ? s.slice(0, -3) + 'y' : s.length > 4 && /ed$/.test(s) ? s.slice(0, -2) : s.length > 3 && /s$/.test(s) && !/ss$/.test(s) ? s.slice(0, -1) : s; return s.replace(/([^aeiou])\1$/, '$1').replace(/e$/, ''); };
 const MANY = new Set(['help:work', 'help:leave', 'help:lose', 'shop:last', 'shop:change', 'shop:return', 'shop:save', 'shop:fit', 'town:miss', 'town:direction', 'sky:leaves', 'sky:pour', 'trip:view', 'trip:book', 'people:bring', 'body:hurt', 'food:full', 'food:order']); // words with other common senses: not counted by themselves
 function usedIn(en, text) { const a = nw(en.replace(/\.\.\.\w*/g, ' ')).map(stem), b = nw(text).map(stem); if (!a.length) return false; for (let s = 0; s < b.length; s++) { let i = 0, j = s, gap = 0; while (j < b.length && i < a.length) { if (b[j] === a[i]) { i++; gap = 0; } else if (!i || ++gap > 2) break; j++; } if (i === a.length) return true; } return false; }
-const targets = tp => allW().filter(w => { const x = known(w); return x && !x.used && (w.k === 'my' || w.k === 'link' || w.top.includes(tp)); }).sort((a, b) => (b.top.includes(tp) && b.k !== 'link') - (a.top.includes(tp) && a.k !== 'link') || (rec(b.id).at || 0) - (rec(a.id).at || 0)).slice(0, 3).map(w => w.id);
-function noteWords(a, text) { const hit = allW().filter(w => { const x = known(w); return x && !x.used && !MANY.has(w.id) && usedIn(w.en, text); }); if (!hit.length) return; for (const w of hit) { put(w.id, {used: ymd()}); a.wu = [...(a.wu || []), w.en]; } a.wt = (a.wt || []).filter(id => !hit.some(w => w.id === id)); note(`覚えた「${hit.map(w => w.en).join('」「')}」を会話で使えました。`); }
+const targets = tp => talkW().filter(w => { const x = known(w); return x && !x.used && !x.kn && (w.k === 'my' || w.k === 'link' || w.top.includes(tp)); }).sort((a, b) => (b.top.includes(tp) && b.k !== 'link') - (a.top.includes(tp) && a.k !== 'link') || (rec(b.id).up || 0) - (rec(a.id).up || 0)).slice(0, 3).map(w => w.id);
+function noteWords(a, text) { const hit = talkW().filter(w => { const x = known(w); return x && !x.used && !x.kn && !MANY.has(w.id) && (w.k !== 'v' || (x.ok || []).length) && usedIn(w.en, text); }); if (!hit.length) return; for (const w of hit) { put(w.id, {used: ymd()}); a.wu = [...(a.wu || []), w.en]; } a.wt = (a.wt || []).filter(id => !hit.some(w => w.id === id)); note(`覚えた「${hit.map(w => w.en).join('」「')}」を会話で使えました。`); }
 
 views.mictest = () => {
   app.className = 'noon'; app.innerHTML = `<div class="top" style="background:none"><button data-a="quit" aria-label="設定に戻る">${ic('x')}</button><p class="sm mut" style="text-align:center">マイクを試す</p><span></span></div><div class="scroll"><div class="wrap sec" id="dr" style="padding-top:4vh"></div>${micKind() === 'rec' ? '<div class="wrap" style="padding-block:18px"><div class="card stack"><h3>どこで止まるかを調べる</h3><p class="sm">「見本の声で試す」は、マイクを使わずに、聞き取りだけを確かめます。</p><button class="btn w" data-a="smp">見本の声で試す</button><p class="sm" id="mtr" role="status"></p><button class="btn w" data-a="cpr">調べた結果をコピー</button></div></div>' : ''}</div><div class="say" id="say"></div>`;
@@ -770,7 +793,7 @@ views.mictest = () => {
   H.quit = () => go('conf'); H.hen = v => speak(v, P[1]); drill($('#dr'), $('#say'), {en:'Hello, nice to meet you.', ja:'こんにちは、はじめまして。'}, {show:true, who:P[1], onEnd: () => go('conf')});
 };
 /* records as one line of text: from one version or phone to another */
-const packAll = () => 'EN3.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(Object.fromEntries(KEYS.filter(k => k !== 'act').map(k => [k, S[k]]))))).replace(/=+$/, ''));
+const packAll = () => 'EN3.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(Object.fromEntries(KEYS.filter(k => k !== 'act').map(k => [k, enc(k)]))))).replace(/=+$/, ''));
 function unpackAll(t) {
   const m = /EN3\.([A-Za-z0-9+/]+)/.exec(String(t).replace(/\s+/g, '')); if (!m) return false; let v; try { v = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)))); } catch { return false; } if (!v || typeof v !== 'object') return false;
   for (const k of KEYS) { if (k === 'act' || !v[k]) continue; const x = norm(k, v[k]); x.wiped = S[k].wiped; if (x.m) for (const id of Object.keys(x.m)) { const y = x.m[id]; if (/[<>"&]/.test(id) || !y || typeof y !== 'object' || y.id !== id) delete x.m[id]; else y.up = Math.max(+y.up || 0, x.wiped + 1); } x.up = Math.max(+x.up || 0, x.wiped + 1); S[k] = merge(k, S[k], x); save(k); }
@@ -791,21 +814,21 @@ views.conf = () => {
   <div class="stack"><h3>声</h3>${tts.t && canPhone() ? seg('vo', dev.voice === 'auto' ? (useClaude() ? 'claude' : 'phone') : dev.voice, [['phone', '端末の声'], ['claude', 'Claudeの声']]) : ''}<div class="row">${P.map((p, i) => `<button class="btn" data-a="vt" data-v="${i}">${ic('spk')}${p.name}</button>`).join('')}</div>${tts.plat && dev.voice === 'claude' ? '<p class="sm mut">画面に音のボタンが出たら、押すと声が出ます。</p>' : ''}</div>
   <div class="stack"><h3>話したい場面</h3><select id="why" style="font:inherit;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:inherit;min-height:48px">${WHYS.map(([v, t]) => `<option value="${v}"${v === S.prof.why ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
   <div class="card stack"><h3>なぜ、同じ話を3人にするのか</h3><p>毎回ちがう話をするより、同じ話を繰り返したほうが、言葉をなめらかに出す力が残ったという研究があります。3回話した学習者だけが、後日の新しい話題でも、つまる時間が短いままでした（de Jong と Perfetti、2011年、24人）。</p><p>間に直しをはさむと、正しさも伸びたという報告があります（Tran と Saito、2021年、36人）。日本の大学生の研究では、立て続けに何度も話すより、間に別のことをはさむのがよいとされています（Suzuki と Hanzawa、2021年）。</p><p class="sm mut">どれも小さめの研究で、このアプリ自体の効果を確かめたものではありません。秒数と語数は目安です。</p></div>
-  <div class="card stack"><h3>単語モードのしくみ</h3><p>1つの単語を、見て聞く、聞いてわかる、日本語から言う、の順に思い出します。日本人の英語学習者98人の研究では、1回の学習で5回以上思い出した組のほうが、1回や3回の組より、2週間あまり後のテストの点が高くなりました（Nakata、2017年）。このアプリでは、初日に3回、残りは日をあけて思い出します。</p></div>
+  <div class="card stack"><h3>単語モードのしくみ</h3><p>${BUILT.length.toLocaleString('en-US')}語を、英語と短い意味だけで覚えます。知っている単語はとばして、知らない単語だけを、意味を選ぶ、日本語から英語で言う、の順に思い出します。言えた単語は、翌日、3日後と、だんだん間をあけて聞きます。別の日に2回言えると「覚えた」になります。</p></div>
   <div class="card stack"><h3>記録を移す</h3><p>${LITE ? '記録は、このブラウザの中だけにあります。Safariで長いあいだ開かないと消えることがあるので、ときどき書き出しておくと安心です。' : '言えた英語や単語の記録を、別の版や別の端末へ持っていけます。'}</p><button class="btn w" data-a="mv">記録を書き出す、読みこむ</button></div>
   ${LITE ? '<div class="card stack"><h3>この版と記録について</h3><p>この版は、AIを使いません。相手の返事は用意したもので、直しは、見本と、よくある言いまちがいの確認だけです。自然さや細かい文法までは見ていません。</p><p>話した文と記録は、このブラウザの中だけに入り、このページからどこにも送りません。画面のマイクで話した声も、この端末の中で文字にして、送りません。録音は残しません。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div>' : `<div class="card stack"><h3>Claudeと記録について</h3><p>会話の返事と直しはClaudeが作り、あなたのClaudeの利用枠を使います。3人に話すと、9回ほどClaudeに聞きます。話した文はそのときClaudeに送られます。許可しなくても、用意した会話で練習できます。</p><p>${micKind() === 'rec' ? '画面のマイクで話した声は、この端末の中で文字にします。' : 'マイクのボタンを使うと、声はブラウザの聞き取り機能で文字になります。'}録音は残しません。声が届かなかったときの状況（時刻と理由だけ）も、直すために残します。記録は、あなたのClaudeアカウントとこの端末に入ります。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div><claude-share></claude-share>`}</div></div>${tabs('conf')}`;
   H.tab = go; const pr = (k, v) => { S.prof[k] = +v; save('prof'); go('conf'); }; H.lv = v => { S.prof.hi = S.prof.lo = 0; pr('level', v); }; H.rt = v => pr('rate', v); H.bar = v => pr('bar', v); H.mic = v => { dev.mic = v; saveDev(); go('conf'); }; H.vo = v => { dev.voice = v; saveDev(); go('conf'); }; H.kh = keyHelp; H.mv = moveSheet;
   H.retry = () => { Object.assign(dev, {srBad:'', srTry:0, deaf:0, noCue:0, mic:'auto', quiet:0}); saveDev(); go('mictest'); };
   H.vt = i => speak(["Hi, I’m Maya. Nice to meet you!", "Hey, I’m Leo. How’s it going?", "Hello, I’m Grace. Come on in."][i], P[i]).then(ok => { if (ok === false && V.name === 'conf') note(dev.quiet ? '音を出さない設定です。「今日」の画面で戻せます。' : '声が出ないときは、音量と消音モードを確認してください。'); });
   $('#why').onchange = e => { S.prof.why = e.target.value; V.today = null; save('prof'); };
-  H.wipe = () => sheet('記録をすべて消しますか', '<p>言えた英語、単語、話した記録、自分で作った話題、レベルが消えます。元には戻せません。</p><button class="cta" data-a="y">すべて消す</button><button class="btn w" data-x>やめる</button>', {y: () => { const now = Date.now(); for (const k of KEYS) { S[k] = {...blank(k), wiped: now}; save(k); S[k].up = now + 1; LS.set(k, S[k]); } diag.l = []; LS.set('diag', []); sendDiag(); LS.set('ob', null); LS.set('own', ''); LS.set('ws', null); V.today = null; closeSheet(); go('poster'); }});
+  H.wipe = () => sheet('記録をすべて消しますか', '<p>言えた英語、単語、話した記録、自分で作った話題、レベルが消えます。元には戻せません。</p><button class="cta" data-a="y">すべて消す</button><button class="btn w" data-x>やめる</button>', {y: () => { const now = Date.now(); for (const k of KEYS) { S[k] = {...blank(k), wiped: now}; save(k); S[k].up = now + 1; LS.set(k, enc(k)); } diag.l = []; LS.set('diag', []); sendDiag(); LS.set('ob', null); LS.set('own', ''); LS.set('ws', null); V.today = null; closeSheet(); go('poster'); }});
 };
 
 /* ---------- start ---------- */
-const ob0 = LS.get('ob'), a0 = act(); trace('open', {sr: !!SR, rec: CAN_REC, mic: micKind(), claude: !!window.claude?.use, app: INAPP, v: 4});
+const ob0 = LS.get('ob'), a0 = act(); trace('open', {sr: !!SR, rec: CAN_REC, mic: micKind(), claude: !!window.claude?.use, app: INAPP, v: 5});
 if (byHash()) ; else if (S.prof.level && a0 && dev.srTry && Date.now() - dev.srTry < 18e4) resume(); // the page reloads once when the microphone is allowed
 else if (!S.prof.level && ob0) go('check'); else go('home');
 cloudInit();
 if (dev.ear && micKind() === 'rec') setTimeout(() => ear.load().catch(() => {}), 1500);
-window.__t = {ear, slips, react, packAll, unpackAll, byHash, usedIn, startWords, S, dev, sim, marked, pick, ai, merge, T: () => T, V}; // for tests
+window.__t = {ear, enc, dec, others, BUILT, fresh, stage, wordOf, slips, react, packAll, unpackAll, byHash, usedIn, startWords, S, dev, sim, marked, pick, ai, merge, T: () => T, V}; // for tests
 }
