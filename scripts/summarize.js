@@ -73,10 +73,25 @@ for (const gr of TH.groups) { if (gr.top) gr.top.it.s.ld = 1; if (gr.pack) for (
 const clean = s => s.ok && s.dir > 0 && !s.fl && !s.old;
 const IN = { big: 2, mid: 1, small: 0 };
 const picks = out.filter(s => clean(s) && s.s >= 5).sort((a, b) => b.s - a.s || IN[b.in] - IN[a.in] || b.r15 - a.r15).slice(0, 10).map(s => s.c);
-// 本日のイチオシ: the picks above, ties settled by the app's own measures:
-// sector leader, a confirmed move, risk against reward (RR), weight of trading (inertia), trading value.
-const pickRows = picks.map(c => out.find(s => s.c === c));
-const best = [...pickRows].sort((a, b) => b.s - a.s || (b.ld || 0) - (a.ld || 0) || (b.st === 'confirm') - (a.st === 'confirm') || (b.rr || 0) - (a.rr || 0) || IN[b.in] - IN[a.in] || b.v - a.v)[0] || null;
+// 本日のイチオシ: each day, the near-top disciplined stocks are checked against the book's other tests, and the one that passes most wins.
+// The pool: clean, rising, score 5 or more, and within 1 point of the day's best score.
+for (const s of out) { const p = prevBy[s.c]; if (p && s.s != null) s.ps = p.dt < s.dt ? p.s : p.ps; }
+const CHECKS = [
+  ['lead', '業種の先導株', s => !!s.ld],
+  ['move', '点火のあとも崩れていない', s => s.st === 'confirm' || s.st === 'pullback'],
+  ['rr', 'RR 2以上', s => (s.rr || 0) >= 2],
+  ['stop', '逆指値まで8%以内', s => s.spp <= 8],
+  ['calm', '5日で15%以上は上げていない', s => s.d5 <= 15],
+  ['value', '売買代金が中以上', s => s.in !== 'small'],
+  ['keep', '前の日も規律あり', s => s.ps != null && s.ps >= 5],
+];
+const checkOf = s => CHECKS.map(([k, label, f]) => ({ k, label, ok: f(s) ? 1 : 0 }));
+const topS = Math.max(0, ...out.filter(s => clean(s) && s.s >= 5).map(s => s.s));
+const pool = out.filter(s => clean(s) && s.s >= 5 && s.s >= topS - 1).map(s => ({ s, ch: checkOf(s) }));
+for (const x of pool) x.n = x.ch.filter(c => c.ok).length;
+pool.sort((a, b) => b.n - a.n || b.s.s - a.s.s || (b.s.rr || 0) - (a.s.rr || 0) || IN[b.s.in] - IN[a.s.in] || b.s.v - a.s.v);
+const best = pool[0] ? pool[0].s : null, bestCh = pool[0] ? pool[0].ch : [];
+console.log(mk, 'pick pool', pool.length, pool.slice(0, 6).map(x => x.s.c + ' ' + x.s.s + '点 ' + x.n + '/' + CHECKS.length).join(' | '));
 // the app's own verdict for buying it now, the same rules as the page's advice
 function verdictOf(s) {
   if (s.fl && s.fl.length) return ['見送り', '値動きに信用できない日があるため'];
@@ -97,7 +112,21 @@ function whyOf(s) {
   p.push(`売買代金${{ big: '大', mid: '中', small: '小' }[s.in]}`);
   return p.join('・');
 }
-const bestOut = best ? { c: best.c, why: whyOf(best), vd: verdictOf(best)[0], vdWhy: verdictOf(best)[1] } : null;
+const bestOut = best ? { c: best.c, why: whyOf(best), vd: verdictOf(best)[0], vdWhy: verdictOf(best)[1], ch: bestCh, pool: pool.length, min: Math.max(5, topS - 1) } : null;
+// the record: every day's pick, and how it went after the pick (return to the latest close, after 5 trading days, and whether its stop was hit)
+const hPath = `${ROOT}/data/history_${mk}.json`, H = fs.existsSync(hPath) ? JSON.parse(fs.readFileSync(hPath, 'utf8')) : [];
+if (best) { const e = { dt: best.dt, c: best.c, n: best.n, p: best.p, s: best.s, sp: best.sp, ok: bestCh.filter(c => c.ok).length, of: CHECKS.length, vd: bestOut.vd };
+  if (H.length && H[H.length - 1].dt === e.dt) H[H.length - 1] = e; else H.push(e); }
+const ySym = Object.fromEntries(uni.map(u => [u.code, u.yahoo]).concat(core.filter(c => c.market === mk).map(c => [c.code, c.yahoo])));
+for (const e of H) { const b = B.bars[ySym[e.c]]; if (!b) continue; const after = b.rows.filter(r => r[0] > e.dt); e.d = after.length;
+  if (!after.length) { delete e.now; delete e.r5; delete e.hit; continue; }
+  e.now = r1((after[after.length - 1][4] / e.p - 1) * 100); e.r5 = after.length >= 5 ? r1((after[4][4] / e.p - 1) * 100) : undefined;
+  const h = after.find(r => r[3] <= e.sp); e.hit = h ? h[0] : undefined; }
+fs.writeFileSync(hPath, JSON.stringify(H.slice(-500)));
+const done5 = H.filter(e => e.r5 != null);
+const rec = { n: H.length, from: H.length ? H[0].dt : null, n5: done5.length, avg5: done5.length ? r1(done5.reduce((a, e) => a + e.r5, 0) / done5.length) : null,
+  win5: done5.filter(e => e.r5 > 0).length, hit: H.filter(e => e.hit).length };
+console.log(mk, 'record', JSON.stringify(rec));
 const byS = {};
 for (const s of out) if (s.ok && !s.old && s.s != null) (byS[s.sec] = byS[s.sec] || []).push(s);
 const sectors = Object.entries(byS).filter(([, l]) => l.length >= 3).map(([g, l]) => {
@@ -109,7 +138,7 @@ for (const x of sectors) x.fr = flowRank.indexOf(x) + 1;
 const failed = Object.keys(B.failed).map(y => (uni.find(u => u.yahoo === y) || { code: y }).code);
 const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const sum = { mk, at: now + '（日本時間）', idx: { n: mk === 'us' ? 'S&P500' : '日経平均', s: ixD.score, k: ixC.key, dt: ix.rows[ix.rows.length - 1][0] },
-  best: bestOut, total: out.length, scored: out.filter(s => s.s != null).length, gate: items.length, failed, picks, sectors: sectors.slice(0, 12), stocks: out };
+  best: bestOut, hist: H.slice(-15).reverse(), rec, total: out.length, scored: out.filter(s => s.s != null).length, gate: items.length, failed, picks, sectors: sectors.slice(0, 12), stocks: out };
 fs.writeFileSync(sumPath, `window.CT_SUM_${mk.toUpperCase()}=` + JSON.stringify(sum) + ';\n');
 // widget file: both markets, each written by its own run
 const wPath = `${ROOT}/data/widget.json`, W = fs.existsSync(wPath) ? JSON.parse(fs.readFileSync(wPath, 'utf8')) : {};
@@ -127,7 +156,7 @@ W[mk] = { index: sum.idx.n, score: ixD.score, key: V[0], label: V[1], dt: sum.id
   exposure: CT.exposure([ixC.key], picks[0] ? { score: by[picks[0]].s, dir: 1 } : null, null, []).pct,
   top: picks.slice(0, 5).map(c => ({ name: wname(by[c].n), code: c, sector: by[c].sec, score: by[c].s, dt: by[c].dt })),
   flow: { name: sectors[0] ? sectors[0].g : '', lead: leadS ? short(leadS.n) : '' }, count: sum.scored,
-  best: best ? { name: wname(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '先導株' : '', best.rr ? 'RR ' + best.rr : '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy } : null };
+  best: best ? { name: wname(best.n), code: best.c, price: best.p, dt: best.dt, score: best.s, why: bestOut.why, whyShort: [best.ld ? '先導株' : '', best.rr ? 'RR ' + best.rr : '押し' + best.pl + '%'].filter(Boolean).join('・'), verdict: bestOut.vd, verdictWhy: bestOut.vdWhy, checks: bestCh.filter(c => c.ok).length + '/' + CHECKS.length } : null };
 W.at = new Date().toISOString();
 fs.writeFileSync(wPath, JSON.stringify(W));
 console.log(mk, 'no sector', out.filter(s => s.sec === 'その他').length, 'core not in listing', core.filter(c => c.market === mk && !c.index && !uni.some(x => x.yahoo === c.yahoo)).map(c => c.code).join(',') || 'none');

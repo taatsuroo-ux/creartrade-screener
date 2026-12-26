@@ -152,7 +152,9 @@ footer{background:var(--mist);padding:20px 0;font-size:14px;color:var(--sub)}
 .best .lbl{grid-column:1/3;font-size:12px;font-weight:700;color:var(--green)}.best b{font-size:18px}
 .best .pt{grid-column:2;grid-row:2/4;font:700 18px "Space Grotesk",sans-serif;min-width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:var(--mist)}.best .pt.hi{background:var(--green);color:var(--on)}
 .best .bv{grid-column:1;font-weight:700;font-size:15px}.best .bv.no{color:var(--sub)}.best .bv.go{color:var(--green)}.best .bv small{font-weight:400;font-size:12px}
-.best span:last-child{grid-column:1/3;font-size:13px;color:var(--sub);line-height:1.45}
+.best .chk{grid-column:1/3;font-size:12px;line-height:1.7;color:var(--sub)}.best .chk i{font-style:normal;display:inline-block;margin-right:8px}.best .chk i.y{color:var(--green);font-weight:600}
+.rec table{width:100%;border-collapse:collapse;font-size:13px}.rec th,.rec td{text-align:left;padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}.rec .tw{overflow-x:auto}
+.best .bw{grid-column:1/3;font-size:13px;color:var(--sub);line-height:1.45}
 .none{font-size:14px;color:var(--sub);padding:8px 0;border-top:1px solid var(--line);margin:0}
 .q{min-height:28px;min-width:28px;padding:0 8px;font-size:13px;border-radius:99px;margin-left:6px;vertical-align:middle;color:var(--sub)}
 .tip{font-size:14px;background:var(--mist);border-radius:10px;padding:10px 12px;margin:6px 0;line-height:1.55}
@@ -741,6 +743,14 @@ const TIPS = {
   pick: '上向きで、株価・出来高・売買代金の条件を満たし、規律が5点以上の銘柄を、点数が高い順に並べています。株価が大きく飛んだ日やストップ高・安の日がある銘柄、値動きがほぼ止まった銘柄は外しています。点数は7点以上が「規律あり」です。',
   sec: '株価・出来高・売買代金の条件を満たす銘柄が3つ以上あるセクターを、その銘柄の規律の点数の平均で並べています（下向きの銘柄は半分に数えます）。'};
 const tipBtn = (k, id) => `<button class="q" aria-expanded="false" aria-controls="${id}" data-tip="${k}">？</button>`;
+// これまでのイチオシ: the pick of each day and how it went after it
+function recHtml(S, mk) {
+  const H = S.hist || [], R = S.rec; if (!H.length) return '';
+  const row = e => `<tr><td>${esc(md(e.dt))}</td><td>${esc(e.n)}<small class="miss"> ${esc(e.c)}・${e.s}点・点検${e.ok}/${e.of}</small></td><td>${e.now == null ? '<span class="miss">まだ</span>' : pct(e.now)}</td><td>${e.r5 == null ? '<span class="miss">–</span>' : pct(e.r5)}</td><td>${e.hit ? esc(md(e.hit)) : (e.d ? 'なし' : '–')}</td></tr>`;
+  const sum = R && R.n5 ? `5日後まで見られた${R.n5}回の平均は${pct(R.avg5)}、上がっていたのは${R.win5}回、逆指値に届いたのは${R.hit}回です。` : `記録は${esc(md(R.from))}から始まりました。5日たつと、5日後の成績が出ます。`;
+  return `<details class="more rec"><summary>これまでのイチオシ（${R.n}日分）</summary><p class="note">${sum}選んだ日の終値からの値動きで、売買の成績ではありません。</p>
+    <div class="tw"><table><thead><tr><th>選んだ日</th><th>銘柄</th><th>いままで</th><th>5日後</th><th>逆指値</th></tr></thead><tbody>${H.map(row).join('')}</tbody></table></div></details>`;
+}
 function today() {
   const t0 = th();
   $('today').innerHTML = [['jp', '日本', '0000', '日経平均'], ['us', '米国', 'SPY', 'S&P500']].map(([mk, label, ix, ixn]) => {
@@ -778,7 +788,8 @@ function today() {
       bestHtml = Bz ? `<a class="best" href="#c=${mk}:${encodeURIComponent(Bz.c)}" aria-label="本日のイチオシ ${esc(Bz.n)}。新しく買うなら${esc(S.best.vd)}"><span class="lbl">本日のイチオシ</span>
         <b>${esc(Bz.n)} <small class="miss">${esc(Bz.c)}</small></b><div class="pt${Bz.s >= 7 ? ' hi' : ''}">${Bz.s}</div>
         <span class="bv ${S.best.vd === '見送り' ? 'no' : 'go'}">新しく買うなら：${esc(S.best.vd)}<small>（${esc(S.best.vdWhy)}）</small></span>
-        <span>${esc(S.best.why)}・${pxOf(Bz.p, mk)}（${esc(md(Bz.dt))}の終値）</span></a>`
+        <span class="bw">${esc(S.best.why)}・${pxOf(Bz.p, mk)}（${esc(md(Bz.dt))}の終値）</span>
+        ${S.best.ch ? `<span class="chk">点検 ${S.best.ch.filter(c => c.ok).length}/${S.best.ch.length}（規律${S.best.min}点以上の${S.best.pool}銘柄から）：${S.best.ch.map(c => `<i class="${c.ok ? 'y' : 'n'}">${c.ok ? '○' : '×'} ${esc(c.label)}</i>`).join('')}</span>` : ''}</a>${recHtml(S, mk)}`
         : '<div class="best"><span class="lbl">本日のイチオシ</span><b>該当なし</b><span>上向きで条件を満たし、規律が5点以上の銘柄はありません。</span></div>';
       scope = `${S.mk === 'us' ? '米国' : '日本'}の全${fmt(S.scored)}銘柄から、株価・出来高・売買代金の条件を満たす${fmt(S.gate)}銘柄の中で選びました（${esc(S.at)}に集計）。`;
     }
