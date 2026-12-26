@@ -188,14 +188,73 @@ async function speak(text, who = P[0], slow = false, phone = false) {
 /* ---------- voices in ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const dict = {d:null}; use('dictation').then(d => { dict.d = d; });
-const micKind = () => dev.quiet || dev.mic === 'keys' || INAPP ? 'keys' : dict.d && !dict.off ? 'dict' : SR && !dev.srBad ? 'sr' : 'keys';
-const WHY = {silent:'声が聞こえませんでした。もう一度どうぞ。', na: INAPP ? 'Claudeアプリの中では、キーボードのマイクで話します。' : 'ここでは、画面のマイクが使えません。キーボードのマイクなら話せます。', off:'画面のマイクが使えません。キーボードのマイクで話せます。マイクが出ないときは、iPhoneの「設定」→「一般」→「キーボード」で「音声入力」をオンにします。', deaf:'画面のマイクに声が届いていません。キーボードのマイクなら話せます。', cap:'マイクが見つかりません。キーボードのマイクか文字で話せます。', net:'通信の都合で聞き取れませんでした。もう一度か、キーボードのマイクでどうぞ。', re:'マイクの準備ができました。もう一度、ボタンを押して話してください。', again:'もう一度、ボタンを押して話してください。'};
+const OPEN = 'https://taatsuroo-ux.github.io/creartrade-screener/english/'; // the version on the open web
+const CAN_REC = !!(navigator.mediaDevices?.getUserMedia && window.Worker && window.WebAssembly && (window.AudioContext || window.webkitAudioContext));
+// 'rec': the page records and reads the sound itself. First choice on iPhone, where the browser's own recogniser goes deaf after a sound or a cut session.
+const micKind = () => dev.quiet || dev.mic === 'keys' || INAPP ? 'keys' : dict.d && !dict.off ? 'dict' : CAN_REC && (IOS || LITE) ? 'rec' : SR && !dev.srBad ? 'sr' : CAN_REC ? 'rec' : 'keys';
+const WHY = {silent:'声が聞こえませんでした。もう一度どうぞ。', na: INAPP ? 'Claudeアプリの中では、キーボードのマイクで話します。' : 'ここでは、画面のマイクが使えません。キーボードのマイクなら話せます。', off:'画面のマイクが使えません。キーボードのマイクで話せます。マイクが出ないときは、iPhoneの「設定」→「一般」→「キーボード」で「音声入力」をオンにします。', deaf:'画面のマイクに声が届いていません。キーボードのマイクなら話せます。', cap:'マイクが見つかりません。キーボードのマイクか文字で話せます。', net:'通信の都合で聞き取れませんでした。もう一度か、キーボードのマイクでどうぞ。', re:'マイクの準備ができました。もう一度、ボタンを押して話してください。', again:'もう一度、ボタンを押して話してください。', hazy:'はっきり聞き取れませんでした。違うところを直すか、言い直してください。',
+  deny:'マイクの許可がありません。Safariの上か下の欄にあるページのメニューから「Webサイトの設定」を開き、「マイク」を「許可」にします。', zero:'マイクから音が届いていません。通話やほかのアプリがマイクを使っていないか確かめて、もう一度どうぞ。', small:'声が小さくて聞き取れませんでした。iPhoneを口に近づけて、もう一度どうぞ。', broke:'声を文字にできませんでした。もう一度か、キーボードのマイクでどうぞ。'};
+/* the page's own ears: a worker turns the recorded sound into text (voice/worker.js). The sound never leaves the page. */
+const ear = {st:'', p:0, mb:0, of:75, w:null, n:0, wait:new Map(), subs:new Set(), last:null};
+ear.load = () => ear.job ||= new Promise((ok, no) => {
+  const t = Date.now(); ear.st = 'load'; ear.p = 0; try { navigator.storage?.persist?.().catch?.(() => {}); } catch {}
+  const fail = e => { ear.st = 'fail'; ear.job = null; ear.w?.terminate(); ear.w = null; for (const f of ear.wait.values()) f({text:'', bad:String(e)}); ear.wait.clear(); trace('ear-fail', {e: String(e).slice(0, 160)}); ear.subs.forEach(f => f()); no(Error(String(e))); };
+  try { ear.w = new Worker('voice/worker.js'); } catch (e) { return fail(e); }
+  ear.w.onerror = e => fail(e.message || 'worker');
+  ear.w.onmessage = ({data: m}) => {
+    if (m.t === 'load') { ear.p = m.p; ear.mb = m.mb; ear.of = m.of; ear.subs.forEach(f => f()); }
+    else if (m.t === 'ready') { ear.st = 'ready'; if (!dev.ear) { dev.ear = 1; saveDev(); } trace('ear-ready', {ms: Date.now() - t}); ear.subs.forEach(f => f()); ok(true); }
+    else if (m.t === 'fail') fail(m.e);
+    else if (m.t === 'text') { ear.wait.get(m.id)?.(m); ear.wait.delete(m.id); }
+  };
+  ear.w.postMessage({t:'load'});
+});
+ear.hear = async (pcm, sr) => { await ear.load(); return new Promise(res => { const id = ++ear.n, z = setTimeout(() => { ear.wait.delete(id); ear.w?.terminate(); ear.w = null; ear.job = null; ear.st = ''; res({text:'', bad:'slow'}); }, 45000); ear.wait.set(id, m => { clearTimeout(z); res(m); }); ear.w.postMessage({t:'hear', id, pcm, sr}); }); };
+const flat = l => { const o = new Float32Array(l.reduce((a, b) => a + b.length, 0)); let at = 0; for (const p of l) { o.set(p, at); at += p.length; } return o; };
+async function record(me, h, end) {
+  const t0 = Date.now(), ms = () => Date.now() - t0, AC = window.AudioContext || window.webkitAudioContext; let st, ctx, node, mr, shut = false, sr = 48000; const got = [], blobs = [], info = ear.last = {way:'', top:0};
+  const close = () => { if (shut) return; shut = true; clearInterval(me.z); try { node?.disconnect(); } catch {} st?.getTracks().forEach(t => t.stop()); try { ctx?.close().catch(() => {}); } catch {} };
+  me.drop2 = close; h.ask?.();
+  for (let go = 0; !st; go++) try { st = await navigator.mediaDevices.getUserMedia({audio:true}); } catch (e) {
+    const n = String(e?.name || e); if (me.over) return; if (n !== 'NotAllowedError' && n !== 'NotFoundError' && go < 1) { await new Promise(r => setTimeout(r, 400)); continue; }
+    info.err = n; trace('mic-refused', {e: n, ms: ms()}); if (n !== 'NotAllowedError') return end('', 'cap');
+    if (!LITE) { const again = dev.srTry && Date.now() - dev.srTry < 18e4; dev.srTry = Date.now(); saveDev(); if (!again) await new Promise(r => setTimeout(r, 1800)); } // on claude.ai the page reloads once when the microphone is allowed
+    return end('', 'deny'); }
+  if (me.over) return close();
+  dev.srTry = 0; dev.srSeen = 1; saveDev();
+  let low = [], top = 0, talk = 0, quiet = 0, began = 0, tried = 0, busy = false, n = 0;
+  const take = f => { if (shut || !f.length) return; if (!n) { info.open = ms(); began = Date.now(); h.open?.(); } got.push(f); n += f.length; let s = 0; for (const v of f) s += v * v; const r = Math.sqrt(s / f.length), sec = f.length / sr; top = Math.max(top * .9995, r); info.top = Math.max(info.top, r); low.push(r); if (low.length > 400) low.shift();
+    const q = low.slice().sort((a, b) => a - b)[Math.floor(low.length * .1)], loud = r > Math.max(.0035, Math.min(q * 3, .05)) && r > top * .1; if (loud) { talk += sec; quiet = 0; } else quiet += sec; h.level?.(Math.min(1, Math.sqrt(r) * 2.6), talk > .25); };
+  try { mr = window.MediaRecorder ? new MediaRecorder(st) : null; if (mr) { mr.ondataavailable = e => e.data?.size && blobs.push(e.data); mr.start(); } } catch { mr = null; }
+  try {
+    ctx = new AC(); sr = ctx.sampleRate; await Promise.race([ctx.resume?.(), new Promise(r => setTimeout(r, 700))]); const src = ctx.createMediaStreamSource(st), mute = ctx.createGain(); mute.gain.value = 0;
+    try { await ctx.audioWorklet.addModule('voice/take.js'); node = new AudioWorkletNode(ctx, 'take', {numberOfInputs:1, numberOfOutputs:1, channelCount:1}); node.port.onmessage = e => take(e.data); info.way = 'worklet'; }
+    catch { node = ctx.createScriptProcessor(4096, 1, 1); node.onaudioprocess = e => take(new Float32Array(e.inputBuffer.getChannelData(0))); info.way = 'script'; }
+    src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  } catch (e) { info.way = 'none ' + (e?.name || e); }
+  if (me.over) return close();
+  info.sr = sr; if (!n) setTimeout(() => { if (!me.over && !n) { began ||= Date.now(); h.open?.(); } }, 900);
+  // words on the screen while the person is still talking, when the phone is fast enough
+  const peek = async () => { if (busy || ear.st !== 'ready' || talk < .6 || quiet > 1.2 || n - tried < sr * 1.6 || n > sr * 22 || peek.slow) return; busy = true; tried = n; const t = Date.now(), r = await ear.hear(flat(got), sr); busy = false; if (Date.now() - t > 1600) peek.slow = 1; if (!me.over && !me.closing && r.text) h.partial(r.text); };
+  me.fin = async () => {
+    if (me.closing || me.over) return; me.closing = 1; clearInterval(me.z); h.work?.();
+    let pcm = flat(got), rate = sr; const empty = pcm.length < sr * .25 || info.top < 1e-5;
+    if (mr?.state === 'recording') await new Promise(r => { mr.onstop = r; try { mr.stop(); } catch { r(); } setTimeout(r, 1500); });
+    if (empty && blobs.length) try { const buf = await new Blob(blobs, {type: mr.mimeType}).arrayBuffer(), c2 = ctx && ctx.state !== 'closed' ? ctx : new AC(), a = await c2.decodeAudioData(buf); pcm = a.getChannelData(0).slice(); rate = a.sampleRate; info.way += '+recorder'; info.top = 0; for (let i = 0; i < pcm.length; i += 7) info.top = Math.max(info.top, Math.abs(pcm[i])); } catch (e) { info.dec = String(e?.name || e); }
+    close(); if (me.over) return; info.sec = +(pcm.length / rate).toFixed(1); info.top = +info.top.toFixed(4);
+    if (pcm.length < rate * .25 || info.top < 1e-5) { trace('rec', {...info, ms: ms()}); return end('', 'zero'); }
+    let r; try { r = await ear.hear(pcm, rate); } catch (e) { r = {text:'', bad:String(e?.message || e)}; }
+    info.heard = words(r.text || ''); info.sure = +(r.sure || 0).toFixed(2); info.ms = r.ms; if (r.bad) info.bad = r.bad; trace('rec', {...info, ms: ms(), took: r.ms}); if (me.over) return;
+    end(r.text || '', r.text ? r.sure < .6 ? 'hazy' : '' : r.bad ? 'broke' : info.top < .02 ? 'small' : 'silent');
+  };
+  me.z = setInterval(() => { if (me.over) return close(); const on = began ? (Date.now() - began) / 1000 : 0; peek(); if (talk > .25 && quiet > 3.5 || !(talk > .25) && on > 14 || on > 75) me.fin(); }, 200);
+}
 let live = null; // the session now listening
 const CUES = ['Go ahead. I’m listening.', 'Sure, take your time.', 'Yes? Tell me.'];
 async function listen(lang, who, h) {
   const me = {over:false, txt:'', h}; live = me;
   const end = (t, why) => { if (me.over) return; me.over = true; clearTimeout(me.w); if (live === me) live = null; h.done(str(t, 1200), why); };
-  me.drop = () => { me.over = true; clearTimeout(me.w); if (live === me) live = null; if (me.k === 'dict') dict.d.stop().catch(() => {}); else if (!IOS) try { me.r?.abort(); } catch {} };
+  me.drop = () => { me.over = true; clearTimeout(me.w); if (live === me) live = null; if (me.k === 'dict') dict.d.stop().catch(() => {}); else if (me.k === 'rec') me.drop2?.(); else if (!IOS) try { me.r?.abort(); } catch {} };
   if (micKind() === 'dict') {
     me.k = 'dict'; const d = dict.d, off = []; let fin = '', part = '';
     const show = () => { me.txt = (fin + ' ' + part).replace(/\s+/g, ' ').trim(); if (!me.over) h.partial(me.txt); };
@@ -205,6 +264,7 @@ async function listen(lang, who, h) {
     d.start({language: lang}).catch(e => { if (['not_granted', 'unavailable'].includes(e?.code)) dict.off = true; stop(me.txt, dict.off ? 'na' : 'silent'); });
     return;
   }
+  if (micKind() === 'rec') { me.k = 'rec'; me.fin = () => end('', 'silent'); return record(me, h, end); }
   me.k = 'sr';
   // Reported iOS 27 fault: recognition goes deaf after any sound, unless a spoken cue ends just before it starts, and after any session that is cut short.
   const cue = IOS && dev.srN > 0 && !dev.noCue && canPhone(), t0 = Date.now(), ms = () => Date.now() - t0;
@@ -235,27 +295,34 @@ function sayBox(el, o) {
   const b = {ph: o.draft ? 'edit' : 'idle', txt: o.draft || '', kind: o.draft ? 'draft' : '', msg: o.msg || '', on: 0}; box?.end(); const ja = o.lang === 'ja';
   const area = lab => `${lab}<textarea id="sayt" rows="2" lang="${ja ? 'ja' : 'en'}" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-label="${ja ? '日本語で' : '英語で'}" placeholder="${ja ? '日本語で書く' : 'ここに英語が入ります'}">${esc(b.txt)}</textarea>`;
   b.draw = () => {
-    document.body.classList.remove('typing'); document.body.classList.toggle('guide', b.ph === 'kbd');
+    document.body.classList.remove('typing'); document.body.classList.toggle('guide', b.ph === 'kbd' || b.ph === 'prep'); if (b.ph !== 'prep') ear.subs.delete(b.tick);
     const msg = b.msg ? `<p class="msg">${esc(b.msg)}</p>` : '', L = o.left ? `<button class="side" data-s="left">${ic('help')}助けて</button>` : '<span></span>';
     if (b.ph === 'idle') el.innerHTML = `<div class="wrap">${o.bar || ''}${msg}<div class="pad">${L}<button class="mic" data-s="go">${ic('mic')}${b.txt ? '続けて話す' : ja ? '日本語で' : micKind() === 'keys' && !dev.quiet ? 'キーボードで' : '押して話す'}</button><button class="side" data-s="type">${ic('key')}文字で</button></div></div>`;
-    else if (b.ph === 'live') el.innerHTML = `<div class="wrap"><p class="live-t en" id="lt">${esc(b.txt) || (b.ready ? '聞いています' : '')}</p><div class="pad"><span></span><button class="mic live" data-s="fin">${ic('stop')}話し終わった</button>${ja ? '<span></span>' : `<button class="side" data-s="tokb">${ic('key')}キーボードで</button>`}</div></div>`;
+    else if (b.ph === 'live') el.innerHTML = `<div class="wrap"><p class="live-t en" id="lt">${esc(b.txt) || (b.ready ? '聞いています' : '')}</p>${micKind() === 'rec' ? '<div class="lev" aria-hidden="true"><i id="lev"></i></div>' : ''}<div class="pad"><span></span><button class="mic live" data-s="fin">${ic('stop')}話し終わった</button>${ja ? '<span></span>' : `<button class="side" data-s="tokb">${ic('key')}キーボードで</button>`}</div></div>`;
+    else if (b.ph === 'work') el.innerHTML = `<div class="wrap"><p class="live-t en">${esc(b.txt)}</p><p class="msg" style="padding-block:10px 34px" role="status">${ear.st === 'ready' ? '文字にしています' : '聞き取りの準備をしています。もう少しです'} ${spin}</p></div>`;
+    else if (b.ph === 'prep') { document.body.classList.toggle('typing', !!o.shrink); const on = ear.st === 'load';
+      el.innerHTML = `<div class="wrap stack" style="gap:10px"><h3 style="text-align:center">${on ? '読みこんでいます' : ear.st === 'fail' ? '読みこめませんでした' : '声の聞き取りを準備します'}</h3><p class="sm">${ear.st === 'fail' ? '通信を確かめて、もう一度押してください。' : 'はじめての1回だけ、約75MBを読みこみます。Wi‑Fiがおすすめです。声はどこにも送らず、この端末の中で文字にします。'}</p>${on ? '<div class="load" role="progressbar" aria-label="読みこみ"><i id="ldb"></i></div><p class="sm mut" style="text-align:center" id="ldt"></p>' : `<button class="cta" data-s="prep">${ear.st === 'fail' ? 'もう一度読みこむ' : '準備をはじめる'}</button>`}<button class="btn w" data-s="tokb">今はキーボードで</button></div>`; b.tick(); }
     else if (b.ph === 'wait') el.innerHTML = `<div class="wrap"><p class="msg" style="padding-block:24px">日本語のキーボードで聞き取ったので、英語に直しています ${spin}</p></div>`;
     else if (b.ph === 'kbd') { document.body.classList.toggle('typing', !!o.shrink);
-      el.innerHTML = `<div class="wrap stack" style="gap:8px"><p class="sm">${esc(b.msg || WHY.na)}</p>${KBD}<ol class="how sm"><li><b>地球儀</b>を押して、英語のキーボードにする</li><li><b>マイク</b>を押して、英語で話す</li><li>話し終わったら「伝える」を押す</li></ol><button class="cta" data-s="open">キーボードを開く</button><div class="row">${SR && !INAPP && ['', 'deaf'].includes(dev.srBad) ? '<button class="btn" data-s="mic2">画面のマイクをもう一度</button>' : ''}<button class="btn" data-s="khelp">うまくいかないとき</button></div></div>`; }
+      el.innerHTML = `<div class="wrap stack" style="gap:8px"><p class="sm">${esc(b.msg || WHY.na)}</p>${KBD}<ol class="how sm"><li><b>地球儀</b>を押して、英語のキーボードにする</li><li><b>マイク</b>を押して、英語で話す</li><li>話し終わったら「伝える」を押す</li></ol><button class="cta" data-s="open">キーボードを開く</button><div class="row">${!INAPP && (micKind() === 'rec' || SR && ['', 'deaf'].includes(dev.srBad)) ? '<button class="btn" data-s="mic2">画面のマイクをもう一度</button>' : ''}<button class="btn" data-s="khelp">うまくいかないとき</button>${INAPP ? `<a class="btn" href="${OPEN}" target="_blank" rel="noopener">ボタンで話せる版</a>` : ''}</div></div>`; }
     else { const heard = b.kind === 'mic', kb = b.kind === 'keys';
-      el.innerHTML = `<div class="wrap">${msg}${kb ? `<div class="kh">${ic('mic')}<span>${ja ? 'キーボードのマイクで話すか、入力してください。' : IOS ? '<b>地球儀</b>で英語のキーボードにして、右下の<b>マイク</b>を押して話します。' : 'キーボードの音声入力か、文字でどうぞ。'}${ja ? '' : `<button class="txt" data-s="khelp" style="min-height:32px;padding:0 4px;font-size:14px">うまくいかないとき</button>`}</span></div>` : ''}${heard ? '<p class="sm mut" style="margin-bottom:6px">聞こえた文です。違うところは直せます。</p>' : ''}${area('')}<div class="row" style="margin-top:10px">${heard ? '<button class="btn" data-s="redo">言い直す</button><button class="btn" data-s="more">続けて話す</button>' : '<button class="btn" data-s="back">やめる</button>'}<button class="cta" data-s="send" style="flex:2 1 150px;width:auto;min-height:48px;font-size:17px">${o.send || '伝える'}</button></div></div>`; }
+      el.innerHTML = `<div class="wrap">${msg}${kb ? `<div class="kh">${ic('mic')}<span>${ja ? 'キーボードのマイクで話すか、入力してください。' : IOS ? '<b>地球儀</b>で英語のキーボードにして、右下の<b>マイク</b>を押して話します。' : 'キーボードの音声入力か、文字でどうぞ。'}${ja ? '' : `<button class="txt" data-s="khelp" style="min-height:32px;padding:0 4px;font-size:14px">うまくいかないとき</button>`}</span></div>` : ''}${heard && !b.msg ? '<p class="sm mut" style="margin-bottom:6px">聞こえた文です。違うところは直せます。</p>' : ''}${area('')}<div class="row" style="margin-top:10px">${heard ? '<button class="btn" data-s="redo">言い直す</button><button class="btn" data-s="more">続けて話す</button>' : '<button class="btn" data-s="back">やめる</button>'}<button class="cta" data-s="send" style="flex:2 1 150px;width:auto;min-height:48px;font-size:17px">${o.send || '伝える'}</button></div></div>`; }
   };
-  const keys = kind => { b.kind = kind; b.ph = 'edit'; b.draw(); const t = $('#sayt', el); t?.focus(); try { t?.setSelectionRange(t.value.length, t.value.length); } catch {} };
+  b.tick = () => { if (b.dead || b.ph !== 'prep') return ear.subs.delete(b.tick); const i = $('#ldb', el), t = $('#ldt', el); if (ear.st === 'ready') { b.ph = 'idle'; b.msg = '準備ができました。ボタンを押して、英語で話してください。'; return b.draw(); } if (ear.st === 'load' ? !i : i) return b.draw(); if (i) { i.style.width = Math.round(ear.p * 100) + '%'; t.textContent = ear.p >= 1 ? '仕上げています。もう少しです' : `${ear.mb} / ${ear.of}MB`; } };
+  const keys = kind => { trace('keyboard', {kind}); b.kind = kind; b.ph = 'edit'; b.draw(); const t = $('#sayt', el); t?.focus(); try { t?.setSelectionRange(t.value.length, t.value.length); } catch {} };
   const start = () => { b.msg = ''; hush(); if (!b.on) { b.on = 1; o.onStart?.(); }
-    if (micKind() === 'keys') { if (dev.kb || !IOS || ja || dev.quiet) return keys('keys'); b.ph = 'kbd'; return b.draw(); }
+    if (micKind() === 'keys' || ja && micKind() === 'rec') { if (dev.kb || !IOS || ja || dev.quiet) return keys('keys'); trace('keyboard-guide'); b.ph = 'kbd'; return b.draw(); }
+    if (micKind() === 'rec' && !dev.ear && ear.st !== 'ready') { b.ph = 'prep'; b.draw(); if (ear.st === 'load') ear.subs.add(b.tick); return; }
+    if (micKind() === 'rec') ear.load().catch(() => {});
     const base = b.txt; b.ph = 'live'; b.ready = false; b.draw();
     listen(o.lang || 'en', o.who || P[0], {ask: () => { b.ask = 1; const l = $('#lt', el); if (l) l.textContent = '許可を聞かれたら「許可」を押してください'; }, open: () => { b.ready = true; const l = $('#lt', el); if (l && (!l.textContent || b.ask)) l.textContent = '聞いています'; b.ask = 0; }, partial: t => { b.txt = (base + ' ' + t).trim(); const l = $('#lt', el); if (l) l.textContent = b.txt; },
-      done: (t, why) => { if (b.dead) return; b.txt = (base + ' ' + t).trim(); b.msg = b.txt ? '' : WHY[why === 'deaf1' ? 'deaf' : why] || ''; if (b.txt) { b.kind = 'mic'; b.ph = 'edit'; b.draw(); } else if (micKind() === 'keys' || why === 'deaf1') { b.ph = 'kbd'; b.draw(); } else { b.ph = 'idle'; b.draw(); o.onSilent?.(); } }}); };
+      level: (v, talk) => { const i = $('#lev', el), l = $('#lt', el); if (i) i.style.transform = `scaleX(${v.toFixed(3)})`; if (talk && l && l.textContent === '聞いています') l.textContent = '声が届いています'; }, work: () => { if (b.dead) return; b.ph = 'work'; b.draw(); },
+      done: (t, why) => { if (b.dead) return; b.txt = (base + ' ' + t).trim(); b.msg = b.txt && why !== 'hazy' ? '' : WHY[why === 'deaf1' ? 'deaf' : why] || ''; if (b.txt) { b.kind = 'mic'; b.ph = 'edit'; b.draw(); } else if (micKind() === 'keys' || ['deaf1', 'deny', 'cap'].includes(why)) { b.ph = 'kbd'; b.draw(); } else { b.ph = 'idle'; b.draw(); o.onSilent?.(); } }}); };
   const send = () => { const t = str($('#sayt', el)?.value ?? b.txt, 1200).replace(/\s+/g, ' ');
     if (!t) { note(ja ? '日本語で書いてみてください。' : '英語で話すか、書いてみてください。'); return $('#sayt', el)?.focus(); }
     if (!ja && hasJa(t)) return fixJa(t);
     if (!ja && !hasEn(t)) return note('英語のことばが見つかりませんでした。もう一度どうぞ。');
-    document.activeElement?.blur?.(); if (b.kind === 'keys' && !dev.kb) { dev.kb = 1; saveDev(); } o.onText(t); };
+    document.activeElement?.blur?.(); if (b.kind === 'keys') trace('keyboard-sent', {n: words(t)}); if (b.kind === 'keys' && !dev.kb) { dev.kb = 1; saveDev(); } o.onText(t); };
   // English spoken to a Japanese keyboard arrives as Japanese: ask Claude which it was.
   const fixJa = async t => { if (LITE) return note('日本語として聞き取られました。地球儀のキーで英語のキーボードに切りかえてください。', 6000); b.txt = t; b.ph = 'wait'; b.draw(); let v = null; try { v = await ask(soundPrompt(t, o.q?.() || '')); } catch {} if (b.dead) return; const en = str(v?.en, 300);
     trace('japanese-text', {got: v?.was || 'none'});
@@ -265,13 +332,13 @@ function sayBox(el, o) {
     b.ph = 'edit'; b.kind = 'keys'; b.draw(); note('日本語として聞き取られました。地球儀のキーで英語のキーボードに切りかえてください。', 6000); };
   el.onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (!s) return;
     if (s === 'go') start(); else if (s === 'type') { if (!b.on) { b.on = 1; o.onStart?.(); } hush(); b.msg = ''; keys(IOS && !ja && !dev.quiet ? 'keys' : 'type'); } else if (s === 'left') o.left(); else if (s === 'fin') live?.fin(); else if (s === 'send') send();
-    else if (s === 'redo') { b.txt = ''; o.onDraft?.(''); start(); } else if (s === 'more') { b.txt = str($('#sayt', el)?.value, 1200); start(); } else if (s === 'back') { b.txt = ''; b.msg = ''; o.onDraft?.(''); b.ph = 'idle'; b.draw(); } else if (s === 'khelp') keyHelp(); else if (s === 'tokb') { live?.drop(); b.msg = ''; if (!IOS || dev.kb) keys(IOS ? 'keys' : 'type'); else { b.msg = 'キーボードのマイクで話す方法です。'; b.ph = 'kbd'; b.draw(); } } else if (s === 'open') { b.msg = ''; keys('keys'); } else if (s === 'mic2') { dev.srBad = ''; dev.deaf = 1; dev.mic = 'auto'; saveDev(); start(); } };
+    else if (s === 'redo') { b.txt = ''; o.onDraft?.(''); start(); } else if (s === 'more') { b.txt = str($('#sayt', el)?.value, 1200); start(); } else if (s === 'back') { b.txt = ''; b.msg = ''; o.onDraft?.(''); b.ph = 'idle'; b.draw(); } else if (s === 'khelp') keyHelp(); else if (s === 'tokb') { live?.drop(); b.msg = ''; if (!IOS || dev.kb) keys(IOS ? 'keys' : 'type'); else { b.msg = 'キーボードのマイクで話す方法です。'; b.ph = 'kbd'; b.draw(); } } else if (s === 'open') { b.msg = ''; keys('keys'); } else if (s === 'prep') { ear.subs.add(b.tick); ear.load().catch(() => {}); b.draw(); } else if (s === 'mic2') { dev.srBad = ''; dev.deaf = 1; dev.srTry = 0; dev.mic = 'auto'; saveDev(); start(); } };
   el.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.id === 'sayt') { e.preventDefault(); send(); } };
   el.oninput = e => { if (e.target.id === 'sayt') { b.txt = e.target.value; o.onDraft?.(b.txt); } };
   el.onfocusin = e => { if (e.target.id === 'sayt') document.body.classList.toggle('typing', !!o.shrink); };
   el.onfocusout = () => setTimeout(() => { if (document.activeElement?.id !== 'sayt' && b.ph !== 'kbd') document.body.classList.remove('typing'); }, 150);
-  b.idle = () => { if (b.ph === 'live') { b.ph = b.txt ? 'edit' : 'idle'; b.kind = 'mic'; b.draw(); } };
-  b.end = () => { b.dead = true; live?.drop(); document.body.classList.remove('typing', 'guide'); if (box === b) box = null; };
+  b.idle = () => { if (b.ph === 'live' || b.ph === 'work') { b.ph = b.txt ? 'edit' : 'idle'; b.kind = 'mic'; b.draw(); } };
+  b.end = () => { b.dead = true; ear.subs.delete(b.tick); live?.drop(); document.body.classList.remove('typing', 'guide'); if (box === b) box = null; };
   b.draw(); box = b; return b;
 }
 const KBD = `<svg class="kbd" viewBox="0 0 320 104" role="img" aria-label="iPhoneのキーボード。左下が地球儀、右下がマイク"><rect width="320" height="104" rx="14" fill="var(--soft)"/><g fill="var(--bg)">${Array.from({length: 10}, (_, i) => `<rect x="${8 + i * 30.6}" y="8" width="27" height="24" rx="5"/>`).join('')}<rect x="8" y="38" width="70" height="24" rx="5"/><rect x="84" y="38" width="152" height="24" rx="5"/><rect x="242" y="38" width="70" height="24" rx="5"/></g><text x="160" y="55" text-anchor="middle" font-size="13" fill="var(--mut)">space</text><g fill="none" stroke="var(--hot)" stroke-width="2.200" stroke-linecap="round"><circle cx="30" cy="84" r="10"/><path d="M20 84H40M30 74C24 80 24 88 30 94M30 74C36 80 36 88 30 94"/><rect x="286" y="73" width="8" height="13" rx="4"/><path d="M282 82A8 8 0 0 0 298 82M290 90V94"/></g><text x="48" y="89" font-size="13" font-weight="700" fill="var(--ink)">1 地球儀</text><text x="272" y="89" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">2 マイク</text></svg>`;
@@ -279,7 +346,7 @@ const LINK = '';
 const keyHelp = () => sheet('うまくいかないとき', `<div class="card t am stack"><h3>話しても日本語になる</h3><p class="sm">日本語のキーボードのままです。左下の地球儀を何度か押して、a b c が並ぶ英語のキーボードにします。${LITE ? '' : '日本語になっても、そのまま「伝える」を押せば英語に直してみます。'}</p></div>
 <div class="card t noon stack"><h3>英語のキーボードがない</h3><p class="sm">iPhoneの「設定」→「一般」→「キーボード」→「キーボード」→「新しいキーボードを追加」で「英語」を選びます。</p></div>
 <div class="card t pm stack"><h3>右下にマイクがない</h3><p class="sm">「設定」→「一般」→「キーボード」の「音声入力」をオンにします。</p></div>
-${LITE ? '' : `<div class="card stack"><h3>画面のマイクで話したい</h3><p class="sm">Safariで開くと、画面のマイクを使えることがあります。リンクをコピーして、Safariの上の欄に貼りつけます。</p><button class="btn w" data-a="copy">リンクをコピー</button><p class="sm en" style="user-select:all;-webkit-user-select:all">${LINK}</p></div>`}`, {copy: (_, b) => { const ok = () => b.textContent = 'コピーしました', no = () => b.textContent = '下のリンクを長押ししてコピーしてください'; try { navigator.clipboard.writeText(LINK).then(ok, no); } catch { no(); } }});
+${INAPP ? `<div class="card stack"><h3>ボタンひとつで話したい</h3><p class="sm">Claudeアプリの中では、画面のマイクを使えません。ブラウザで開く版なら、ボタンを押して話せます。サインインはいりません。相手の返事は用意したものになります。</p><a class="btn w" href="${OPEN}" target="_blank" rel="noopener">ブラウザで開く版へ</a><p class="sm">Claudeが返事をするこの版も、リンクをコピーしてSafariの上の欄に貼りつけると、画面のマイクで話せます。</p><button class="btn w" data-a="copy">この版のリンクをコピー</button><p class="sm en" style="user-select:all;-webkit-user-select:all">${LINK}</p></div>` : ''}`, {copy: (_, b) => { const ok = () => b.textContent = 'コピーしました', no = () => b.textContent = '下のリンクを長押ししてコピーしてください'; try { navigator.clipboard.writeText(LINK).then(ok, no); } catch { no(); } }});
 
 /* ---------- sheets ---------- */
 let sheetX = null;
@@ -697,7 +764,9 @@ const targets = tp => allW().filter(w => { const x = known(w); return x && !x.us
 function noteWords(a, text) { const hit = allW().filter(w => { const x = known(w); return x && !x.used && !MANY.has(w.id) && usedIn(w.en, text); }); if (!hit.length) return; for (const w of hit) { put(w.id, {used: ymd()}); a.wu = [...(a.wu || []), w.en]; } a.wt = (a.wt || []).filter(id => !hit.some(w => w.id === id)); note(`覚えた「${hit.map(w => w.en).join('」「')}」を会話で使えました。`); }
 
 views.mictest = () => {
-  app.className = 'noon'; app.innerHTML = `<div class="top" style="background:none"><button data-a="quit" aria-label="設定に戻る">${ic('x')}</button><p class="sm mut" style="text-align:center">マイクを試す</p><span></span></div><div class="scroll"><div class="wrap sec" id="dr" style="padding-top:4vh"></div></div><div class="say" id="say"></div>`;
+  app.className = 'noon'; app.innerHTML = `<div class="top" style="background:none"><button data-a="quit" aria-label="設定に戻る">${ic('x')}</button><p class="sm mut" style="text-align:center">マイクを試す</p><span></span></div><div class="scroll"><div class="wrap sec" id="dr" style="padding-top:4vh"></div>${micKind() === 'rec' ? '<div class="wrap" style="padding-block:18px"><div class="card stack"><h3>どこで止まるかを調べる</h3><p class="sm">「見本の声で試す」は、マイクを使わずに、聞き取りだけを確かめます。</p><button class="btn w" data-a="smp">見本の声で試す</button><p class="sm" id="mtr" role="status"></p><button class="btn w" data-a="cpr">調べた結果をコピー</button></div></div>' : ''}</div><div class="say" id="say"></div>`;
+  H.smp = async () => { const o = $('#mtr'), t = setInterval(() => { if (o.isConnected && ear.st === 'load') o.textContent = `準備しています ${ear.mb} / ${ear.of}MB`; }, 300); o.textContent = '準備しています'; try { const b = new DataView(await (await fetch('voice/sample.wav')).arrayBuffer()), f = new Float32Array((b.byteLength - 44) >> 1); for (let i = 0; i < f.length; i++) f[i] = b.getInt16(44 + i * 2, true) / 32768; const r = await ear.hear(f, 16000); ear.smp = r.text ? `OK ${r.ms}ms` : 'NG ' + (r.bad || ''); o.textContent = r.text ? `聞き取りは動いています。見本は「${r.text}」と聞こえました。` : '見本の声を文字にできませんでした。'; } catch (e) { ear.smp = 'NG ' + String(e?.message || e).slice(0, 120); o.textContent = '聞き取りの準備ができませんでした。通信を確かめて、もう一度押してください。'; } clearInterval(t); };
+  H.cpr = (_, b) => { const t = JSON.stringify({ear: ear.st, smp: ear.smp || '', last: ear.last, web: LITE ? 'open' : 'claude', ua: navigator.userAgent.slice(0, 160), log: diag.l.slice(-8).map(x => [x.ev, x.e || x.why || x.way || '', x.top ?? '', x.heard ?? '', x.sure ?? ''].join(':'))}), no = () => { $('#mtr').textContent = t; b.textContent = '上の文字を長押ししてコピーしてください'; }; try { navigator.clipboard.writeText(t).then(() => b.textContent = 'コピーしました', no); } catch { no(); } };
   H.quit = () => go('conf'); H.hen = v => speak(v, P[1]); drill($('#dr'), $('#say'), {en:'Hello, nice to meet you.', ja:'こんにちは、はじめまして。'}, {show:true, who:P[1], onEnd: () => go('conf')});
 };
 /* records as one line of text: from one version or phone to another */
@@ -724,18 +793,19 @@ views.conf = () => {
   <div class="card stack"><h3>なぜ、同じ話を3人にするのか</h3><p>毎回ちがう話をするより、同じ話を繰り返したほうが、言葉をなめらかに出す力が残ったという研究があります。3回話した学習者だけが、後日の新しい話題でも、つまる時間が短いままでした（de Jong と Perfetti、2011年、24人）。</p><p>間に直しをはさむと、正しさも伸びたという報告があります（Tran と Saito、2021年、36人）。日本の大学生の研究では、立て続けに何度も話すより、間に別のことをはさむのがよいとされています（Suzuki と Hanzawa、2021年）。</p><p class="sm mut">どれも小さめの研究で、このアプリ自体の効果を確かめたものではありません。秒数と語数は目安です。</p></div>
   <div class="card stack"><h3>単語モードのしくみ</h3><p>1つの単語を、見て聞く、聞いてわかる、日本語から言う、の順に思い出します。日本人の英語学習者98人の研究では、1回の学習で5回以上思い出した組のほうが、1回や3回の組より、2週間あまり後のテストの点が高くなりました（Nakata、2017年）。このアプリでは、初日に3回、残りは日をあけて思い出します。</p></div>
   <div class="card stack"><h3>記録を移す</h3><p>${LITE ? '記録は、このブラウザの中だけにあります。Safariで長いあいだ開かないと消えることがあるので、ときどき書き出しておくと安心です。' : '言えた英語や単語の記録を、別の版や別の端末へ持っていけます。'}</p><button class="btn w" data-a="mv">記録を書き出す、読みこむ</button></div>
-  ${LITE ? '<div class="card stack"><h3>この版と記録について</h3><p>この版は、AIを使いません。相手の返事は用意したもので、直しは、見本と、よくある言いまちがいの確認だけです。自然さや細かい文法までは見ていません。</p><p>話した文と記録は、このブラウザの中だけに入り、このページからどこにも送りません。画面のマイクを使うと、声を文字にするために、ブラウザの聞き取り機能（iPhoneではApple）に声が送られることがあります。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div>' : `<div class="card stack"><h3>Claudeと記録について</h3><p>会話の返事と直しはClaudeが作り、あなたのClaudeの利用枠を使います。3人に話すと、9回ほどClaudeに聞きます。話した文はそのときClaudeに送られます。許可しなくても、用意した会話で練習できます。</p><p>マイクのボタンを使うと、声はブラウザの聞き取り機能で文字になります。録音は残しません。声が届かなかったときの状況（時刻と理由だけ）も、直すために残します。記録は、あなたのClaudeアカウントとこの端末に入ります。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div><claude-share></claude-share>`}</div></div>${tabs('conf')}`;
+  ${LITE ? '<div class="card stack"><h3>この版と記録について</h3><p>この版は、AIを使いません。相手の返事は用意したもので、直しは、見本と、よくある言いまちがいの確認だけです。自然さや細かい文法までは見ていません。</p><p>話した文と記録は、このブラウザの中だけに入り、このページからどこにも送りません。画面のマイクで話した声も、この端末の中で文字にして、送りません。録音は残しません。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div>' : `<div class="card stack"><h3>Claudeと記録について</h3><p>会話の返事と直しはClaudeが作り、あなたのClaudeの利用枠を使います。3人に話すと、9回ほどClaudeに聞きます。話した文はそのときClaudeに送られます。許可しなくても、用意した会話で練習できます。</p><p>${micKind() === 'rec' ? '画面のマイクで話した声は、この端末の中で文字にします。' : 'マイクのボタンを使うと、声はブラウザの聞き取り機能で文字になります。'}録音は残しません。声が届かなかったときの状況（時刻と理由だけ）も、直すために残します。記録は、あなたのClaudeアカウントとこの端末に入ります。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div><claude-share></claude-share>`}</div></div>${tabs('conf')}`;
   H.tab = go; const pr = (k, v) => { S.prof[k] = +v; save('prof'); go('conf'); }; H.lv = v => { S.prof.hi = S.prof.lo = 0; pr('level', v); }; H.rt = v => pr('rate', v); H.bar = v => pr('bar', v); H.mic = v => { dev.mic = v; saveDev(); go('conf'); }; H.vo = v => { dev.voice = v; saveDev(); go('conf'); }; H.kh = keyHelp; H.mv = moveSheet;
-  H.retry = () => { Object.assign(dev, {srBad:'', srTry:0, deaf:0, noCue:0, mic:'auto'}); saveDev(); go('mictest'); };
+  H.retry = () => { Object.assign(dev, {srBad:'', srTry:0, deaf:0, noCue:0, mic:'auto', quiet:0}); saveDev(); go('mictest'); };
   H.vt = i => speak(["Hi, I’m Maya. Nice to meet you!", "Hey, I’m Leo. How’s it going?", "Hello, I’m Grace. Come on in."][i], P[i]).then(ok => { if (ok === false && V.name === 'conf') note(dev.quiet ? '音を出さない設定です。「今日」の画面で戻せます。' : '声が出ないときは、音量と消音モードを確認してください。'); });
   $('#why').onchange = e => { S.prof.why = e.target.value; V.today = null; save('prof'); };
   H.wipe = () => sheet('記録をすべて消しますか', '<p>言えた英語、単語、話した記録、自分で作った話題、レベルが消えます。元には戻せません。</p><button class="cta" data-a="y">すべて消す</button><button class="btn w" data-x>やめる</button>', {y: () => { const now = Date.now(); for (const k of KEYS) { S[k] = {...blank(k), wiped: now}; save(k); S[k].up = now + 1; LS.set(k, S[k]); } diag.l = []; LS.set('diag', []); sendDiag(); LS.set('ob', null); LS.set('own', ''); LS.set('ws', null); V.today = null; closeSheet(); go('poster'); }});
 };
 
 /* ---------- start ---------- */
-const ob0 = LS.get('ob'), a0 = act(); trace('open', {sr: !!SR, synth: !!synth, claude: !!window.claude?.use, app: INAPP, v: 3});
+const ob0 = LS.get('ob'), a0 = act(); trace('open', {sr: !!SR, rec: CAN_REC, mic: micKind(), claude: !!window.claude?.use, app: INAPP, v: 4});
 if (byHash()) ; else if (S.prof.level && a0 && dev.srTry && Date.now() - dev.srTry < 18e4) resume(); // the page reloads once when the microphone is allowed
 else if (!S.prof.level && ob0) go('check'); else go('home');
 cloudInit();
-window.__t = {slips, react, packAll, unpackAll, byHash, usedIn, startWords, S, dev, sim, marked, pick, ai, merge, T: () => T, V}; // for tests
+if (dev.ear && micKind() === 'rec') setTimeout(() => ear.load().catch(() => {}), 1500);
+window.__t = {ear, slips, react, packAll, unpackAll, byHash, usedIn, startWords, S, dev, sim, marked, pick, ai, merge, T: () => T, V}; // for tests
 }
