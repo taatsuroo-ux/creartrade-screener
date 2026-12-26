@@ -199,7 +199,7 @@ const ear = {st:'', p:0, mb:0, of:75, w:null, n:0, wait:new Map(), subs:new Set(
 ear.load = () => ear.job ||= new Promise((ok, no) => {
   const t = Date.now(); ear.st = 'load'; ear.p = 0; try { navigator.storage?.persist?.().catch?.(() => {}); } catch {}
   const fail = e => { ear.st = 'fail'; ear.err = String(e?.message || e).slice(0, 160); ear.job = null; ear.w?.terminate(); ear.w = null; for (const f of ear.wait.values()) f({text:'', bad:String(e)}); ear.wait.clear(); trace('ear-fail', {e: String(e).slice(0, 160)}); ear.subs.forEach(f => f()); no(Error(String(e))); };
-  try { ear.w = new Worker('voice/worker.js'); } catch (e) { return fail(e); }
+  try { ear.w = new Worker('voice/worker.js?v=a5b8ccf7'); } catch (e) { return fail(e); }
   ear.w.onerror = e => fail(e.message || 'worker');
   ear.w.onmessage = ({data: m}) => {
     if (m.t === 'load') { ear.p = m.p; ear.mb = m.mb; ear.of = m.of; ear.subs.forEach(f => f()); }
@@ -228,7 +228,7 @@ async function record(me, h, end) {
   try { mr = window.MediaRecorder ? new MediaRecorder(st) : null; if (mr) { mr.ondataavailable = e => e.data?.size && blobs.push(e.data); mr.start(); } } catch { mr = null; }
   try {
     ctx = new AC(); sr = ctx.sampleRate; await Promise.race([ctx.resume?.(), new Promise(r => setTimeout(r, 700))]); const src = ctx.createMediaStreamSource(st), mute = ctx.createGain(); mute.gain.value = 0;
-    try { await ctx.audioWorklet.addModule('voice/take.js'); node = new AudioWorkletNode(ctx, 'take', {numberOfInputs:1, numberOfOutputs:1, channelCount:1}); node.port.onmessage = e => take(e.data); info.way = 'worklet'; }
+    try { await ctx.audioWorklet.addModule('voice/take.js?v=a5b8ccf7'); node = new AudioWorkletNode(ctx, 'take', {numberOfInputs:1, numberOfOutputs:1, channelCount:1}); node.port.onmessage = e => take(e.data); info.way = 'worklet'; }
     catch { node = ctx.createScriptProcessor(4096, 1, 1); node.onaudioprocess = e => take(new Float32Array(e.inputBuffer.getChannelData(0))); info.way = 'script'; }
     src.connect(node); node.connect(mute); mute.connect(ctx.destination);
   } catch (e) { info.way = 'none ' + (e?.name || e); }
