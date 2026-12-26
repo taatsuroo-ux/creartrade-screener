@@ -59,7 +59,7 @@ for (const u of uni.concat(core.filter(c => c.market === mk && !c.index && !uni.
   const s = Object.assign(base, {
     s: d.score, dir: d.dir, r15: r1(d.ret), d5: r1(sc.d5), v: r1(sc.value), m: d.mess, in: sc.inertia, pl: r1(dd),
     st: a ? a.status : 'none', rr: a && a.rr ? r1(a.rr) : undefined, sp: r2(stop), spp: r1(Math.max(2, (1 - stop / last[4]) * 100)),
-    rl: ign ? 1 : 0, ex: ex.pct, ga: g ? g.action : undefined, ok: sc.ok ? 1 : 0, fl: flags(rows)
+    ps: (CT.discipline(rows.slice(0, -1), N) || {}).score, rl: ign ? 1 : 0, ex: ex.pct, ga: g ? g.action : undefined, ok: sc.ok ? 1 : 0, fl: flags(rows)
   });
   if (!s.fl.length) delete s.fl;
   out.push(s);
@@ -75,7 +75,6 @@ const IN = { big: 2, mid: 1, small: 0 };
 const picks = out.filter(s => clean(s) && s.s >= 5).sort((a, b) => b.s - a.s || IN[b.in] - IN[a.in] || b.r15 - a.r15).slice(0, 10).map(s => s.c);
 // 本日のイチオシ: each day, the near-top disciplined stocks are checked against the book's other tests, and the one that passes most wins.
 // The pool: clean, rising, score 5 or more, and within 1 point of the day's best score.
-for (const s of out) { const p = prevBy[s.c]; if (p && s.s != null) s.ps = p.dt < s.dt ? p.s : p.ps; }
 const CHECKS = [
   ['lead', '業種の先導株', s => !!s.ld],
   ['move', '点火のあとも崩れていない', s => s.st === 'confirm' || s.st === 'pullback'],
