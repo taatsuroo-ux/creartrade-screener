@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>競馬イチオシ予想</title>
+<meta name="description" content="日本の中央競馬のイチオシ、大穴、3連単を、過去の結果から計算するページ。オッズは自分で貼りつけます。">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0d4f33"><meta name="apple-mobile-web-app-title" content="競馬イチオシ">
+<link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--turf:#0d4f33;--turf2:#13683f;--line:light-dark(#d9ded9,#2f3a34);--bg:light-dark(#fff,#101613);--soft:light-dark(#f2f5f1,#18211c);--ink:light-dark(#12201a,#eef3ef);--sub:light-dark(#4d5c54,#a9b8af);--red:light-dark(#c4122f,#ff7285);--gold:#ffd23c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS 1p","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,h3,p{margin:0}h2{font-size:21px;line-height:1.3;font-weight:800}h3{font-size:17px;font-weight:700}
+.in{max-width:900px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+header{background:var(--turf);color:#fff}
+nav{display:flex;gap:4px;padding-top:10px}nav a{flex:1;text-align:center;color:#cfe5d8;text-decoration:none;min-height:44px;line-height:44px;border-radius:10px 10px 0 0;font-weight:700;font-size:15px}
+nav a[aria-current=page]{background:var(--turf2);color:#fff}
+.sel{background:var(--turf2)}
+.places{display:flex;gap:8px;padding-top:12px}.places button{border:0;border-radius:99px;min-height:40px;padding:0 18px;background:#0d4f33;color:#fff;font-weight:700}.places button[aria-pressed=true]{background:#fff;color:#0d4f33}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-block:12px 14px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;border:0;border-radius:12px;background:#0d4f33;color:#fff;padding:6px 12px;min-height:52px;line-height:1.3;font-size:13px;text-align:center}.chips b{display:block;font-size:17px}
+.chips button[aria-pressed=true]{background:var(--gold);color:#241c00}
+.race{padding:18px 0 0;position:relative}
+.race h1{font-size:34px;line-height:1.1;font-weight:800}.race p{font-size:14px;color:#d5e9dd;margin-top:6px}
+.stage{margin-top:14px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:end;background:linear-gradient(#2c8a57,#1f7548 62%,#efe9d6 62%,#efe9d6 66%,#2f8f5b 66%);padding:18px 16px 0;gap:12px;overflow:hidden;position:relative}
+.stage>*{position:relative}
+.pick{border:0;background:none;padding:0;text-align:center;color:#fff;display:block;width:100%}
+.pick svg{display:block;aspect-ratio:4/3;margin:auto;width:100%;max-width:210px}.pick.s svg{max-width:150px}
+.tag{display:inline-block;font-weight:800;font-size:17px;line-height:1;padding:7px 14px;border-radius:99px;background:var(--gold);color:#241c00;margin-bottom:6px}.pick.s .tag{background:#fff;color:#b3001f}
+.names{background:var(--turf);color:#fff}.names .g{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;padding-block:12px 18px;text-align:center}
+.names b{display:block;font-size:21px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}.names div+div b{font-size:18px}.names span{font-size:14px;color:#d5e9dd;display:block;margin-top:3px}
+section{padding-block:26px}section+section{border-top:1px solid var(--line)}
+.why{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}.why li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.5}
+.why i{font-style:normal;font-weight:800;font-size:14px;text-align:center;border-radius:8px;padding:2px 0;align-self:start}.up{background:light-dark(#dff1e6,#1d4a33);color:light-dark(#0b5a35,#a9ecc6)}.dn{background:light-dark(#fbe3e6,#4d1c25);color:light-dark(#a00f28,#ffb3be)}
+.past{margin-top:14px;padding:12px 14px;background:var(--soft);border-radius:12px;font-size:15px}.past b{font-size:18px}
+.sub{color:var(--sub);font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.btn{border:1.5px solid var(--turf2);background:none;color:light-dark(#0d4f33,#a9ecc6);border-radius:99px;min-height:44px;padding:0 16px;font-weight:700;font-size:15px}.btn[aria-pressed=true]{background:var(--turf2);color:#fff}
+.cap{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:17px;line-height:1;border:1px solid #0003}
+.w1{background:#fff;color:#111}.w2{background:#1b1b1b;color:#fff}.w3{background:#e0243a;color:#fff}.w4{background:#1f62c9;color:#fff}.w5{background:#ffd83a;color:#111}.w6{background:#1c8a46;color:#fff}.w7{background:#f08a1c;color:#111}.w8{background:#f59ac0;color:#111}
+.run{border-bottom:1px solid var(--line)}.run>button{width:100%;border:0;background:none;text-align:left;padding:10px 0;display:grid;grid-template-columns:24px 34px minmax(0,1fr) 74px 58px;gap:8px;align-items:center;min-height:60px}
+.run .m{font-weight:800;font-size:18px;text-align:center;color:var(--red)}.run .nm{font-weight:700;line-height:1.25;overflow-wrap:anywhere}.run .nm small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+.run .p{text-align:right;font-weight:800;font-size:18px;line-height:1.2}.run .p small,.run .o small{display:block;font-weight:400;font-size:13px;color:var(--sub)}.run .o{text-align:right;font-size:15px;line-height:1.3}
+.out{opacity:.45}.hd{display:grid;grid-template-columns:24px 34px minmax(0,1fr) 74px 58px;gap:8px;font-size:13px;color:var(--sub);padding:12px 0 4px;border-bottom:1px solid var(--line)}.hd span:nth-child(n+4){text-align:right}
+.det{padding:4px 0 18px}.fx{display:grid;grid-template-columns:92px minmax(0,1fr) 48px;gap:4px 10px;align-items:center;font-size:14px;margin-top:10px}.fx .bar{height:14px;background:var(--soft);border-radius:4px;position:relative}.fx .bar i{position:absolute;top:0;bottom:0;border-radius:4px}.fx .bar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--sub)}.fx em{font-style:normal;text-align:right;font-weight:700}.fx p{grid-column:1/-1;color:var(--sub);font-size:14px;margin-bottom:6px;line-height:1.45}
+.ed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.ed label{font-size:14px;color:var(--sub)}.ed input{width:100%;min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink);display:block;margin-top:4px}
+.hist{font-size:14px;margin-top:6px}.hist div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);line-height:1.45}.hist b{font-size:17px;text-align:center}
+:is(button,a,input):focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cmp{display:grid;gap:18px;margin-top:14px}.cmp .r{display:grid;grid-template-columns:88px minmax(0,1fr) 56px;gap:4px 10px;align-items:center;font-size:15px}.cmp .r i{height:20px;border-radius:0 5px 5px 0;display:block}.cmp .r em{font-style:normal;font-weight:800;text-align:right}
+.big{font-size:26px;font-weight:800;line-height:1.35}.stack>p+p{margin-top:10px}.stack{margin-top:10px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}.find input{min-height:48px;font-size:16px;border:2px solid var(--turf2);border-radius:12px;padding:0 14px;background:var(--bg)}.btn.go{background:var(--turf2);color:#fff;border-radius:12px;padding:0 22px}
+.lr{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;align-items:start}.lr .t{font-size:14px;color:var(--sub);line-height:1.4}.lr .t b{display:block;color:var(--ink);font-size:15px}.lr .y{display:grid;gap:10px}.lr .x{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;line-height:1.35}.lr .x.no{display:block}.lr small{display:block;font-size:13px;color:var(--sub)}.lr .x b{overflow-wrap:anywhere}.rn{font-size:16px}.fin{font-weight:800;font-size:16px;color:var(--sub)}.fin.in3{color:light-dark(#0b5a35,#a9ecc6)}[hidden]{display:none!important}
+#t3 .past b{font-size:18px}.t3{display:grid;grid-template-columns:36px 36px 36px minmax(0,1fr) minmax(0,1.1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;text-align:right}.t3 b{font-size:18px}.t3 small{display:block;font-size:13px;color:var(--sub)}.t3.th{font-size:13px;color:var(--sub);padding:14px 0 4px}.t3 .cap,.t3.th span:nth-child(-n+3){text-align:center;justify-self:center}
+.x3{display:flex;align-items:center;gap:6px}.lr .x3 small{flex:none;width:44px}.x3 .cap{width:28px;height:28px;font-size:15px;border-radius:7px}.x3 i{font-style:normal;color:var(--sub)}
+textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:4px;display:block}.btn.go2{background:var(--turf2);color:#fff}[role=status]:empty{display:none}
+.yt{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}.yt th,.yt td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;font-weight:700}.yt th:first-child{text-align:left}.yt thead th{font-weight:400;color:var(--sub);font-size:13px}
+footer{padding:24px 0 48px;font-size:14px;color:var(--sub);border-top:1px solid var(--line)}
+@media(min-width:700px){.race h1{font-size:46px}.stage{padding-inline:40px}.pick svg{max-width:250px}.pick.s svg{max-width:190px}.names b{font-size:26px}}
+</style></head><body>
+<header><div class="in"><nav aria-label="画面"><a href="#yosou">予想</a><a href="#ichiran">一覧</a><a href="#seiseki">当たり方</a><a href="#shikumi">しくみ</a></nav></div>
+<div class="sel" id="sel"><div class="in"><div class="places" id="places"></div><div class="chips" id="chips"></div></div></div></header>
+<main id="main"></main>
+<footer><div class="in" id="foot"></div></footer>
+<script src="data.js?v=cd3ff83a"></script>
+<script>
+{
+const D=window.KD,$=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),NM=['実力','時計の速さ','距離・枠','血統','体重・斤量','性別・年齢','騎手・厩舎','間隔'];
+const WC=['','#fff','#1b1b1b','#e0243a','#1f62c9','#ffd83a','#1c8a46','#f08a1c','#f59ac0'],WT=['','#111','#fff','#fff','#fff','#111','#fff','#111','#111'];
+const pct=(x,d=0)=>(x*100).toFixed(d)+'%';
+let S={};try{S=JSON.parse(localStorage.getItem('kb1')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('kb1',JSON.stringify(S))}catch(e){}};
+let cur=null,open=null,tk=0;
+const st=r=>S[r.id]??={h:{}};
+function wx(r,h,bw,db){const w=r.wk,c=(x,a,b)=>Math.min(b,Math.max(a,x));if(!bw)return 0;let u=w.bw*(bw-470)/30-w.kinbw*h.k/bw*100-w.up*c(db-6,0,30)-w.dn*c(-db-6,0,30);if(r.surf==='ダート')u+=w.bw_d*(bw-470)/30;if(h.age<=3&&h.avg)u+=w.tr*c(bw-h.avg,-20,20);return u}
+function calc(r){const s=st(r),wet=(s.going||r.going)!=='良'&&(s.going||r.going)!=='-';
+ const L=r.H.map(h=>{const e=s.h[h.n]||{},o=+e.o||h.o,bw=+e.bw||h.bw,db=+e.bw?(h.pb?bw-h.pb:0):h.db;return{h,o,bw,db,set:!!(+e.bw)||h.set,out:!!e.out,u:h.u+(wet?h.wet:0)+wx(r,h,bw,db)-wx(r,h,h.bw,h.db)}});
+ const A=L.filter(x=>!x.out),m=Math.max(...A.map(x=>x.u));let t=0;A.forEach(x=>t+=x.e=Math.exp(x.u-m));A.forEach(x=>x.p=x.e/t);
+ const all=A.length&&A.filter(x=>x.o>0).length>=A.length*.8,O=x=>x.o||150;let z=0;if(all){A.forEach(x=>z+=1/O(x));A.forEach(x=>x.q=1/O(x)/z);[...A].sort((a,b)=>O(a)-O(b)).forEach((x,i)=>x.pop=i+1)}
+ A.forEach(x=>x.s=2*Math.log(x.p)+(all?Math.log(x.q):0));const R=[...A].sort((a,b)=>b.s-a.s);
+ let ana=null;if(all){const c=A.filter(x=>x.o>=10&&x.o<=50&&x.pop>=5&&x!==R[0]&&!x.h.lo);ana=c.sort((a,b)=>b.p/b.q-a.p/a.q)[0]||null}
+ R.forEach((x,i)=>x.mark=x===ana?'穴':['◎','○','▲','△'][i]||'');return{L,R,top:R[0],ana,all}}
+// 3連単：1〜3着の順番ごとの確率。k=0は本線（イチオシが1着か2着）、k=1はそのうち大穴が3着までに入る組
+function tri(c,k,N=6){const V=D.st.tri,A=c.L.filter(x=>!x.out),n=A.length;if(!c.all||n<5||k&&!c.ana)return null;const lq=A.map(x=>Math.log(x.q)),lp=A.map(x=>Math.log(x.p)),t=V.th,I=A.indexOf(c.top),J=A.indexOf(c.ana),sum=a=>a.reduce((x,y)=>x+y,0);
+ const e=[0,2,4].map(j=>A.map((_,i)=>Math.exp(t[j]*lq[i]+t[j+1]*lp[i]))),E1=e.map(sum),P=(e,E,a,b,z)=>e[0][a]/E[0]*e[1][b]/(E[1]-e[1][a])*e[2][z]/(E[2]-e[2][a]-e[2][b]),R=[];
+ for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a&&(a===I||b===I))for(let z=0;z<n;z++)if(z!==a&&z!==b&&(!k||a===J||b===J||z===J))R.push([P(e,E1,a,b,z),a,b,z]);
+ R.sort((x,y)=>y[0]-x[0]);const T=R.slice(0,N).map(([p,a,b,z])=>({p,h:[A[a].h,A[b].h,A[z].h]}));return{T,p:sum(T.map(x=>x.p))}}
+const about=o=>{const g=10**Math.max(0,Math.floor(Math.log10(o))-1);return (Math.round(o/g)*g).toLocaleString()},once=p=>Math.max(2,Math.round(1/p));
+const cap=(w,n,big)=>{const a=WC[w],b=WT[w];return `<svg viewBox="0 0 200 150" aria-hidden="true"><path d="M22 104C16 46 58 14 102 14s82 30 80 88z" fill="${a}"/><path d="M102 14c44 0 82 30 80 88h-34C150 60 136 28 102 14z" fill="#0002"/><path d="M40 60C52 34 76 24 96 22" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round"/><path d="M8 116c30-20 150-24 186-10-8 12-30 16-60 16-42 0-84 14-126-6z" fill="${a}"/><path d="M8 116c30-20 150-24 186-10-46-6-140-2-186 10z" fill="#0003"/><path d="M0 150h200v-9c-50-10-150-10-200 0z" fill="#0003"/><text x="100" y="92" text-anchor="middle" font-size="64" font-weight="800" fill="${b}" font-family="M PLUS 1p,sans-serif">${n}</text></svg>`};
+function reasons(r,x,k=4){const a=x.h.c.map((c,i)=>[c,i]).filter(([c,i])=>x.h.T[i]),up=a.filter(v=>v[0]>.08).sort((p,q)=>q[0]-p[0]).slice(0,k),dn=a.filter(v=>v[0]<-.08).sort((p,q)=>p[0]-q[0]).slice(0,2);
+ const f=(v,c,t)=>`<li><i class="${c}">${t}</i><span><b>${NM[v[1]]}</b>　${E(txt(x,v[1]))}</span></li>`;return up.map(v=>f(v,'up','プラス')).join('')+dn.map(v=>f(v,'dn','マイナス')).join('')}
+const txt=(x,i)=>i===4&&x.bw?x.h.T[4].replace(/馬体重\d+kg/,`馬体重${x.bw}kg${x.set&&x.db?`（前走から${x.db>0?'+':''}${x.db}kg）`:x.set?'':'（前走の値）'}`):x.h.T[i];
+const bins=[[0,.15],[.15,.2],[.2,.25],[.25,.3],[.3,.4],[.4,1]];
+function past(p){const i=bins.findIndex(b=>p>=b[0]&&p<b[1]),t=D.st.all.pb[i];return t}
+function yosou(){const r=cur,c=calc(r),t=c.top,a=c.ana,s=st(r),g=s.going||r.going,b=past(t.p),A=D.st.all.ana;
+ const alone=c.all?'':'<p class="sub" style="margin-top:10px">このレースはまだ単勝オッズを読めていません。オッズを入れると、大穴も選びます。</p>';
+ $('#main').innerHTML=`<div style="background:var(--turf);color:#fff"><div class="in race"><h1>${E(r.name)}</h1><p>${E(r.place)}${r.r}R　${E(r.start)}発走　${E(r.surf)}${r.dist}m　${E(g)}　${c.R.length}頭<br>${E(r.cond)}${s.at?`　オッズは${E(s.at)}に貼った値`:c.all&&/^\d{4}/.test(r.asof)?`　オッズは${E(r.asof.slice(5,10).replace('-','/'))} ${E(r.asof.slice(11))}時点`:''}</p></div>
+ <div class="stage"><button class="pick" data-n="${t.h.n}" aria-label="イチオシ ${t.h.n}番 ${E(t.h.name)}"><span class="tag">イチオシ</span>${cap(t.h.w,t.h.n)}</button>${a?`<button class="pick s" data-n="${a.h.n}" aria-label="大穴 ${a.h.n}番 ${E(a.h.name)}"><span class="tag">大穴</span>${cap(a.h.w,a.h.n)}</button>`:'<div></div>'}</div>
+ <div class="names"><div class="in g"><div><b>${E(t.h.name)}</b><span>${t.o?`単勝${t.o.toFixed(1)}倍・${t.pop?t.pop+'番人気':''}`:'オッズ未入力'}</span><span>計算の勝率 ${pct(t.p)}</span></div><div>${a?`<b>${E(a.h.name)}</b><span>単勝${a.o.toFixed(1)}倍・${a.pop}番人気</span><span>計算の勝率 ${pct(a.p)}</span>`:`<b>大穴なし</b><span>${c.all?'条件に合う馬がいません':'オッズ待ち'}</span>`}</div></div></div></div>
+ <div class="in">${gone(r)?`<p class="past" style="margin:18px 0 0">${E(D.day.slice(5).replace('-','/'))}のこのレースは、もう発走しています。</p>`:''}${c.all?'':paste()}${tri3(c)}<section><h2>${E(t.h.name)}をイチオシにした理由</h2><ul class="why">${reasons(r,t)}</ul><p class="past">同じくらいの計算の勝率だった過去のイチオシは、<b>${b.n.toLocaleString()}</b>レースで1着が<b>${b.win}%</b>、3着以内が<b>${b.plc}%</b>でした。</p>${alone}</section>
+ ${a?`<section><h2>${E(a.h.name)}を大穴にした理由</h2><ul class="why"><li><i class="up">狙い</i><span>オッズから見た勝率は${pct(a.q,1)}ですが、計算では${pct(a.p,1)}です。人気のわりに計算の評価が高い馬です。</span></li>${reasons(r,a,3)}</ul><p class="past">過去の大穴が1着になったのは<b>${A.win}%</b>、3着以内は<b>${A.plc}%</b>です。計算の勝率ほどは勝てていません。外れるほうがずっと多い馬です。</p></section>`:''}
+ <section><h2>全頭の計算</h2><p class="sub" style="margin-top:6px">イチオシに近い順です。馬を押すと、理由と過去の走りが出ます。直前のオッズと馬体重もそこで直せて、すぐ計算し直します。</p>
+ <div class="tools" role="group" aria-label="馬場">${['良','稍重','重','不良'].map(x=>`<button class="btn" data-g="${x}" aria-pressed="${g===x}">${x}</button>`).join('')}${Object.keys(s.h).length||s.going?'<button class="btn" id="reset">入力を消す</button>':''}</div>
+ ${r.scr.length?`<p class="past">出走取消：${E(r.scr.join('、'))}</p>`:''}<div class="hd"><span></span><span>馬番</span><span>馬名</span><span>計算の勝率</span><span>単勝</span></div>
+ ${[...c.R,...c.L.filter(x=>x.out)].map(x=>row(r,x,c)).join('')}
+ <p class="sub" style="margin-top:12px">${c.all?'オッズは発走まで動きます。':''}</p></section>${c.all?paste():''}</div>`;
+}
+// 貼りつけた文から単勝オッズを読む。馬名のあとの最初の小数を使い、斤量は飛ばす。馬名がなければ「馬番 オッズ」の並びとして読む
+function readOdds(text,r){const t=text.normalize('NFKC').replace(/,/g,''),P=[],R={},ok=v=>v>=1&&v<1000;
+ r.H.forEach(h=>{const n=h.name.normalize('NFKC');for(let i=t.indexOf(n);i>=0;i=t.indexOf(n,i+1))P.push([i,h])});P.sort((a,b)=>a[0]-b[0]);
+ if(new Set(P.map(x=>x[1])).size>=3)P.forEach(([i,h],j)=>{if(R[h.n])return;const g=t.slice(i+h.name.length,Math.min(P[j+1]?.[0]??1/0,i+h.name.length+160)),d=(g.match(/\d+\.\d(?!\d)/g)||[]).map(Number);if(/取消|除外|\*{3,}/.test(g)){R[h.n]='x';return}if(d[0]===h.k&&(d.length>1||h.k>=48))d.shift();if(ok(d[0]))R[h.n]=d[0]});
+ else for(const m of (' '+t).matchAll(/[^\d.](\d{1,2})\s*[:番\s]\s*(\d{1,3}\.\d)(?!\d)/g))if(r.H.some(h=>h.n===+m[1])&&!R[+m[1]]&&ok(+m[2]))R[+m[1]]=+m[2];
+ return R}
+let pop=false,msg='';
+function paste(){return `<section><h2>オッズをまとめて入れる</h2><p class="sub" style="margin-top:6px">単勝オッズの表をコピーして、下に貼ってください。イチオシ、大穴、3連単を計算し直します。</p>${pop?`<label for="pt" class="sub" style="display:block;margin-top:12px">コピーした表</label><textarea id="pt" rows="5" placeholder="1 ${E(cur.H[0].name)} 4.3"></textarea><div class="tools"><button class="btn go2" id="pgo">計算し直す</button><button class="btn" id="pno">閉じる</button></div>`:'<div class="tools"><button class="btn" id="popen">貼りつける欄を開く</button></div>'}<p role="status" style="margin-top:10px">${E(msg)}</p></section>`}
+function putOdds(){const r=cur,R=readOdds($('#pt').value,r),K=Object.keys(R);if(K.length<3){msg='オッズを読み取れませんでした。馬名か馬番と、単勝オッズが入った表を貼ってください。';$('[role=status]').textContent=msg;return}
+ const s=st(r),no=r.H.filter(h=>!R[h.n]);K.forEach(n=>{const e=s.h[n]??={};if(R[n]==='x')e.out=true;else{e.o=R[n];delete e.out}});const d=new Date();s.at=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;save();pop=false;msg=`${r.H.length}頭のうち${K.length}頭を読み取りました。${no.length?`読み取れなかった馬：${no.map(h=>h.n+'番'+h.name).join('、')}`:''}`;yosou();scrollTo(0,0)}
+function tri3(c){const k=tk&&c.ana?1:0,q=tri(c,k),v=D.st.tri[k?'ana':'main'],b=q&&v.pb.find(b=>q.p>=b.lo&&q.p<b.hi);T3=!c.L.some(x=>x.out&&!cur.scr.length)&&cur.t3o?.o||{},key=x=>x.h.map(h=>h.n).join('-'),got=q?q.T.filter(x=>T3[key(x)]):[],low=got.filter(x=>T3[key(x)]*x.p<1);if(!q)return c.all?'':'<section><h2>3連単の予想</h2><p class="sub" style="margin-top:6px">オッズを入れると出ます。</p></section>';
+ return `<section id="t3"><h2>3連単の予想</h2><div class="tools" role="group" aria-label="3連単の選び方"><button class="btn" data-tk="0" aria-pressed="${!k}">本線の6点</button>${c.ana?`<button class="btn" data-tk="1" aria-pressed="${!!k}">大穴入りの6点</button>`:''}</div>
+ <div class="t3 th"><span>1着</span><span>2着</span><span>3着</span><span>当たる確率</span><span>見合うオッズ</span></div>
+ ${q.T.map(x=>`<div class="t3">${x.h.map(h=>`<span class="cap w${h.w}">${h.n}</span>`).join('')}<b>${pct(x.p,1)}</b><span>約${about(1/x.p)}倍${T3[key(x)]?`<small>実際${T3[key(x)].toFixed(1)}倍</small>`:''}</span></div>`).join('')}
+ <p class="past">この6点のどれかが当たる確率は、計算で<b>${pct(q.p,1)}</b>（約${once(q.p)}回に1回）です。同じくらいの確率だった過去の${b.n.toLocaleString()}レースでは、${b.hit}%で当たりました。</p>
+ <p class="sub" style="margin-top:10px">見合うオッズは、当たる確率から出した損も得もしない線です。実際の3連単のオッズがこれより低い組は、買うほど減る計算になります。${got.length?`${E(cur.t3o.asof.slice(5,10).replace('-','/'))} ${E(cur.t3o.asof.slice(11))}に読んだオッズでは、${low.length===got.length?`${got.length}点とも低いです。`:low.length?`${got.length}点のうち${low.length}点が低いです。`:'低い組はありません。'}`:''}</p>
+ <p class="sub" style="margin-top:10px">過去の戻りは、100円あたり平均で約${v.ret}円の見積もりです。</p></section>`}
+function row(r,x,c){const h=x.h,o=open===h.n;return `<div class="run ${x.out?'out':''}" id="n${h.n}"><button data-n="${h.n}" aria-expanded="${o}"><span class="m">${x.out?'消':x.mark||''}</span><span class="cap w${h.w}">${h.n}</span><span class="nm">${E(h.name)}<small>${E(h.sx+h.age)}　${E(h.j)}　${h.k}kg</small></span><span class="p">${x.out?'―':pct(x.p)}<small>${x.q?'オッズ'+pct(x.q):''}</small></span><span class="o">${x.o?x.o.toFixed(1)+'倍':'―'}<small>${x.pop?x.pop+'番人気':''}</small></span></button>${o?det(r,x):''}</div>`}
+function det(r,x){const h=x.h,e=st(r).h[h.n]||{};
+ return `<div class="det"><div class="ed"><label for="o${h.n}">単勝オッズ<input id="o${h.n}" inputmode="decimal" data-k="o" data-h="${h.n}" value="${E(e.o??h.o??'')}"></label><label for="b${h.n}">馬体重（kg）<input id="b${h.n}" inputmode="numeric" data-k="bw" data-h="${h.n}" value="${E(e.bw??(h.set?h.bw:''))}" placeholder="前走${h.pb??'なし'}"></label></div>
+ <button class="btn" data-out="${h.n}" aria-pressed="${x.out}">${x.out?'出走に戻す':'出走取消にする'}</button>
+ ${h.lo?'<p class="past">海外の馬です。日本で走ったレースしか計算に入らないので、この勝率はあてになりません。</p>':h.nr===0?'<p class="past">初めてのレースなので、血統、騎手、馬体重などだけで計算しています。</p>':''}
+ <h3 style="margin-top:16px">勝率への効き方</h3><p class="sub">右に伸びるほど、このレースの平均的な馬より有利です。</p><div class="fx">${h.c.map((v,i)=>{const w=Math.min(50,Math.abs(v)*45);return `<span>${NM[i]}</span><span class="bar"><i style="${v>=0?'left:50%':`right:50%`};width:${w}%;background:${v>=0?'#1c8a46':'#d2314a'}"></i></span><em>×${Math.exp(v).toFixed(1)}</em>${h.T[i]?`<p>${E(txt(x,i))}</p>`:''}`}).join('')}</div>
+ <h3 style="margin-top:16px">過去の走り</h3><div class="hist">${h.x.map(t=>`<div><b>海外</b><span>${E(t)}<br><span class="sub">計算には入っていません</span></span></div>`).join('')}${h.h.map(q=>`<div><b>${q[5]}着</b><span>${E(q[4])}<br><span class="sub">${q[0]}　${E(q[1])}${E(q[2])}m　${E(q[3])}　${q[6]}頭　${q[5]>1?q[7].toFixed(1)+'秒差　':''}${E(q[8])}　${q[9]}kg${q[10]?'　馬体重'+q[10]+'kg':''}　${q[12]}番人気</span></span></div>`).join('')||`<p class="sub">${h.nr?`これまで${h.nr}走。くわしい着順の表は、この版には入れていません。`:'まだレースに出ていません。'}</p>`}</div>
+ <p class="sub" style="margin-top:8px">父 ${E(h.sire)}　母の父 ${E(h.bms)}　調教師 ${E(h.t)}</p></div>`}
+let F={p:'',o:'t',w:''};
+function ichiran(){const P=[...new Set(D.races.map(r=>r.place))];
+ $('#main').innerHTML=`<div class="in"><section><h2>${E(D.day.replace(/-/g,'/'))}のイチオシと大穴</h2><p class="sub" style="margin-top:6px">3連単は、いちばん当たりやすい1点と、本線の6点のどれかが当たる確率です。</p>
+ <form class="find" id="find"><input id="w" type="search" placeholder="馬の名前で探す" aria-label="馬の名前で探す" value="${E(F.w)}"><button class="btn go">検索</button></form>
+ <div class="tools" role="group" aria-label="しぼりこみ">${['',...P].map(x=>`<button class="btn" data-fp="${E(x)}" aria-pressed="${F.p===x}">${x||'すべて'}</button>`).join('')}</div>
+ <div class="tools" role="group" aria-label="並べかた" style="margin-top:8px">${[['t','発走の順'],['p','計算の勝率が高い順'],['t3','3連単の確率が高い順']].map(([k,n])=>`<button class="btn" data-fo="${k}" aria-pressed="${F.o===k}">${n}</button>`).join('')}</div><div id="list"></div></section></div>`;list()}
+function list(){const w=F.w.trim().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt()+96)),L=D.races.filter(r=>!F.p||r.place===F.p).map(r=>({r,c:calc(r)}));
+ const hd=(r)=>`<span class="t"><b>${E(r.place)}${r.r}R</b>${E(r.start)}${gone(r)?'<br>発走済み':''}</span>`;
+ if(w){const M=L.flatMap(({r,c})=>c.L.filter(x=>x.h.name.includes(w)).map(x=>({r,x})));$('#list').innerHTML=M.length?M.map(({r,x})=>`<button class="lr" data-go="${r.id}" data-h="${x.h.n}">${hd(r)}<span class="x"><span class="cap w${x.h.w}">${x.h.n}</span><span><b>${x.mark?x.mark+' ':''}${E(x.h.name)}</b><small>計算の勝率${x.out?'―':pct(x.p)}${x.o?'・単勝'+x.o.toFixed(1)+'倍':''}</small></span></span></button>`).join(''):'<p style="margin-top:16px">この名前の馬は、今日のレースには見つかりません。</p>';return}
+ const tp=x=>x.tp??=tri(x.c,0)?.p||0;L.sort((a,b)=>F.o==='t3'?tp(b)-tp(a):F.o==='p'?b.c.top.p-a.c.top.p:a.r.start.padStart(5,'0').localeCompare(b.r.start.padStart(5,'0')));
+ const t3=c=>{const q=tri(c,0,1);return q?`<span class="x3"><small>3連単</small>${q.T[0].h.map(h=>`<span class="cap w${h.w}">${h.n}</span>`).join('<i>→</i>')}<small style="width:auto">6点で${pct(tri(c,0).p,1)}</small></span>`:''};
+ const one=(x,t)=>x?`<span class="x"><span class="cap w${x.h.w}">${x.h.n}</span><span><b>${t} ${E(x.h.name)}</b><small>計算の勝率${pct(x.p)}${x.o?'・単勝'+x.o.toFixed(1)+'倍':''}</small></span></span>`:'<span class="x no"><small>大穴はオッズを入れると出ます</small></span>';
+ $('#list').innerHTML=L.map(({r,c})=>`<button class="lr" data-go="${r.id}">${hd(r)}<span class="y">${one(c.top,'◎')}${c.ana||!c.all?one(c.ana,'穴'):''}${t3(c)}</span></button>`).join('')}
+const bar=(n,v,mx,c)=>`<span>${n}</span><i style="width:${v/mx*100}%;background:${c}"></i><em>${v}%</em>`;
+function seiseki(){const y=D.st.all,T=(t,k,mx)=>`<div><h3>${t}</h3><div class="r" style="margin-top:8px">${bar('イチオシ',y.ichi[k],mx,'#e0a800')}${bar('1番人気',y.fav[k],mx,'#7d8c84')}${bar('大穴',y.ana[k],mx,'#d2314a')}</div></div>`;
+ const fn=x=>`<span class="fin${x[4]<=3?' in3':''}">${x[4]}着</span>`,rr=(x,t)=>x?`<span class="x"><span class="cap w${x[0]}">${x[1]}</span><span><b>${t} ${E(x[2])}</b><small>単勝${x[3].toFixed(1)}倍・${x[5]}番人気</small></span>${fn(x)}</span>`:'';
+ const G=D.log.flatMap(l=>l.races.map(r=>({...r,day:l.day}))),lf=(x,t)=>x?`<span class="x"><span class="cap w${x[0]}">${x[1]}</span><span><b>${t} ${E(x[2])}</b><small>${x[3]?'単勝'+x[3].toFixed(1)+'倍・':''}計算の勝率${x[5]}%</small></span><span class="fin${x[6]>0&&x[6]<=3?' in3':''}">${x[6]>0?x[6]+'着':E(x[6]||'―')}</span></span>`:'';
+ const sum=(k,n)=>{const a=G.map(g=>g[k]).filter(x=>x&&x[6]);return a.length?`${n}は${a.length}頭のうち1着が${a.filter(x=>x[6]===1).length}頭、3着以内が${a.filter(x=>x[6]>0&&x[6]<=3).length}頭でした。`:''};
+ const V=D.st.tri,th=(g,k)=>g.tri&&g.t3&&(g.tri[k]||[]).some(t=>t.join()===g.t3.join()),tl=g=>g.t3?`<small>3連単 ${g.t3.join('→')}${g.tri?`　${th(g,0)?'本線の6点で当たり':th(g,1)?'大穴入りの6点で当たり':'12点とも外れ'}`:''}</small>`:'',GT=G.filter(g=>g.tri&&g.t3),s3=GT.length?`3連単の本線は${GT.length}レースのうち${GT.filter(g=>th(g,0)).length}レースで当たりました。`:'';
+ const live=G.length?`<section><h2>このアプリの予想と結果</h2><p style="margin-top:8px">${sum('ichi','イチオシ')}${sum('ana','大穴')}${s3}</p><p class="sub">レースの前に出した予想を、そのまま残しています。</p>${G.map(g=>`<div class="lr rc"><span class="t"><b>${E(g.place)}${g.r}R</b>${E(+g.day.slice(5,7)+'/'+ +g.day.slice(8))}</span><span class="y"><b class="rn">${E(g.name)}</b>${lf(g.ichi,'◎')}${lf(g.ana,'穴')}<small>1着 ${E(g.win)}</small>${tl(g)}</span></div>`).join('')}</section>`:'';
+ $('#main').innerHTML=`<div class="in">${live}<section><p class="big">イチオシの当たり方は1番人気とほぼ同じで、買い続けると平均では減ります。</p><div class="stack"><p>2023年から2026年12月20日までの平地${y.races.toLocaleString()}レースで試しました。どの年も、前の年までのデータだけで計算しています。単勝を毎回100円買うと、戻るのは平均でイチオシが${y.ichi.wr}円、1番人気が${y.fav.wr}円でした。</p><p>大穴が1着になるのは約${Math.round(100/y.ana.win)}回に1回で、戻りは平均${y.ana.wr}円です。同じ10〜50倍の馬全体の${y.band.wr}円と変わらないので、大穴選びが効いている証拠はまだありません。</p></div></section>
+ <section><h2>4年間の結果</h2><div class="cmp">${T('1着になった割合','win',100)}${T('3着以内に入った割合','plc',100)}${T('単勝を100円買って戻った割合','wr',110)}${T('複勝を100円買って戻った割合','pr',110)}</div></section>
+ <section><h2>3連単の6点は、約${once(V.main.hit/100)}回に1回当たる</h2><p class="sub" style="margin-top:6px">2024年から2026年12月20日までの${V.races.toLocaleString()}レースで試しました。棒は、6点のどれかが当たった割合です。</p><div class="cmp"><div class="r">${bar('本線',V.main.hit,45,'#e0a800')}${bar('大穴入り',V.ana.hit,45,'#d2314a')}${bar('オッズだけ',V.fav.hit,45,'#7d8c84')}</div></div>
+ <div class="stack"><p>オッズだけで選んだ6点と、当たり方は変わりません。6点を100円ずつ買ったときの戻りは、100円あたり平均で本線が約${V.main.ret}円、大穴入りが約${V.ana.ret}円、オッズだけが約${V.fav.ret}円の見積もりです。大穴入りは年によって約${Math.min(...V.ana.years.map(q=>q.ret))}円から約${Math.max(...V.ana.years.map(q=>q.ret))}円まで動いたので、ほかより良いとは言えません。</p></div>
+ <h3 style="margin-top:20px">6点の合計の確率が高いレースほど当たる</h3><p class="sub" style="margin-top:4px">本線を、予想の画面に出る合計の確率で分けたものです。</p><div class="cmp"><div class="r">${V.main.pb.map(b=>bar(!b.lo?`${Math.round(b.hi*100)}%未満`:b.hi>1?`${Math.round(b.lo*100)}%以上`:`${Math.round(b.lo*100)}〜${Math.round(b.hi*100)}%`,b.hit,45,'#1c8a46')).join('')}</div></div></section>
+ <section><h2>計算の勝率が高いほど、イチオシは当たる</h2><p class="sub" style="margin-top:6px">イチオシを計算の勝率で分けたものです。棒は1着になった割合です。</p><div class="cmp"><div class="r">${y.pb.map((b,i)=>bar(['15%未満','15〜20%','20〜25%','25〜30%','30〜40%','40%以上'][i],b.win,60,'#1c8a46')).join('')}</div></div><p style="margin-top:12px">40%以上のイチオシは${y.pb[5].n.toLocaleString()}レースあり、1着が${y.pb[5].win}%、3着以内が${y.pb[5].plc}%でした。ただしオッズも低いので、単勝で戻ったのは${y.pb[5].wr}%です。</p></section>
+ <section><h2>年ごとの戻り</h2><p class="sub" style="margin-top:6px">単勝を毎回100円買ったときに戻った平均です。イチオシの選び方は2025年を見て決めました。</p><table class="yt"><thead><tr><th>年</th><th>イチオシ</th><th>1番人気</th><th>大穴</th></tr></thead><tbody>${y.years.map(q=>`<tr><th>${q.y}年</th><td>${q.i.wr}円</td><td>${q.f.wr}円</td><td>${q.a.wr}円</td></tr>`).join('')}</tbody></table></section>
+ <section><h2>2026年の重賞を予想していたら</h2><p class="sub" style="margin-top:6px">2025年までのデータで計算した${D.st.rec.length}レースです。新しい順に並べています。</p><div id="rec">${D.st.rec.map((q,i)=>`<div class="lr rc"${i>9?' hidden':''}><span class="t"><b>${E(q[0])}</b>${E(q[1])}<br>${E(q[3])}</span><span class="y"><b class="rn">${E(q[2])}</b>${rr(q[4],'◎')}${rr(q[5],'穴')}<small>1着 ${E(q[6])}</small></span></div>`).join('')}</div><button class="btn" id="more" style="margin-top:14px">すべて見る</button></section>
+ <section><h2>この数字の弱いところ</h2><div class="stack"><p>オッズは確定したものを使いました。実際に買うときのオッズは、締め切りまで動きます。</p><p>3連単の戻りは見積もりです。全レースの払戻が手に入らなかったので、同じレースの3連複の払戻から計算しました。JRAの票数表で確かめた52レースでは、平均はほぼ合い、1レースごとには2割ほどずれました。</p><p>途中で競走をやめた馬は、元の記録に入っていません。2026年前半では出走した馬の約0.3%なので、上の割合は実際よりわずかに良く出ています。</p></div></section></div>`}
+function shikumi(){const a=D.st['2026'].abl,K=['power','team','speed','fit','sexage','blood','weight','rest'],mx=Math.max(...K.map(k=>a[k])),N=Object.fromEntries(['power','speed','fit','blood','weight','sexage','team','rest'].map((k,i)=>[k,NM[i]]));
+ const X={power:'勝った相手と負けた相手の強さから出した実力点、着順、着差、走ってきたクラスです。',team:'騎手と調教師が、過去にどれだけ上位に来たかです。騎手が替わったかも見ます。',speed:'走った時計を、コース、馬場、その日の馬場の速さで直して比べます。',fit:'似た距離やコースでの走り、枠の内外、前へ行く馬かどうかです。',sexage:'牝馬は夏に強いなどの性別の差と、年齢の差です。',blood:'父と母の父の子が、芝かダート、距離、濡れた馬場でどれだけ走ったかです。走った回数の少ない馬にはよく効き、10回以上走った馬にはほとんど効きませんでした。',weight:'馬体重、前走からの増減、斤量、馬体重に対する斤量の重さです。',rest:'前のレースから何日空いたかです。'};
+ $('#main').innerHTML=`<div class="in"><section><p class="big">8つの材料から、1頭ずつ勝つ確率を出しています。</p><div class="stack"><p>${E(D.upto.replace(/-/g,'/'))}までの平地${D.nr.toLocaleString()}レースから、どの材料がどれだけ勝ちにつながるかを計算しました。オッズはこの計算に入れていません。</p></div></section>
+ <section><h2>どの材料がよく効くか</h2><p class="sub" style="margin-top:6px">その材料を外すと、2026年のレースでどれだけ予想が悪くなったかです。いちばん大きいものを100としています。</p><div class="cmp">${K.sort((p,q)=>a[q]-a[p]).map(k=>`<div><div class="r"><b>${N[k]}</b><i style="width:${Math.max(1,a[k]/mx*100)}%;background:#1c8a46"></i><em>${Math.round(a[k]/mx*100)}</em></div><p class="sub">${X[k]}</p></div>`).join('')}</div></section>
+ <section><h2>イチオシと大穴の選び方</h2><div class="stack"><p><b>イチオシ</b>は、計算の勝率とオッズの両方が高く評価している馬です。計算のほうを2倍重く見ています。約4回に3回は1番人気と同じ馬になります。</p><p><b>大穴</b>は、単勝10〜50倍で5番人気以下の馬のうち、計算の勝率がオッズから見た勝率をいちばん大きく上回った馬です。</p></div></section>
+ <section><h2>3連単の選び方</h2><div class="stack"><p>計算の勝率とオッズを合わせて、1着から3着までの順番ごとに当たる確率を出し、高い順に6点を選びます。この確率は、ほとんどオッズで決まっています。</p><p><b>本線</b>は、イチオシが1着か2着に入る組です。<b>大穴入り</b>は、そのうち大穴も3着までに入る組です。</p></div></section>
+ <section><h2>計算に入っていないもの</h2><div class="stack"><p>調教の動き、パドックの様子、陣営の話、海外や地方のレース、当日の馬場の傾向は入っていません。障害レースは対象外です。</p><p>過去の結果は、個人がGitHubで公開しているデータを使っています。ジャパンカップなど一部を別のサイトの記録と見比べ、合っていることを確かめました。</p></div></section></div>`}
+function chips(){const P=[...new Set(D.races.map(r=>r.place))];$('#places').innerHTML=P.map(p=>`<button data-p="${E(p)}" aria-pressed="${p===cur.place}">${E(p)}</button>`).join('');
+ $('#chips').innerHTML=D.races.filter(r=>r.place===cur.place).map(r=>`<button data-r="${r.id}" aria-pressed="${r===cur}"><b>${r.r}R</b>${gone(r)?'発走済み':E(r.start)}</button>`).join('');const b=$('#chips [aria-pressed=true]');if(b)$('#chips').scrollLeft=b.offsetLeft-120}
+function draw(){const v=(location.hash.slice(1)||'yosou').split('-');document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+v[0]?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));$('#sel').hidden=v[0]!=='yosou';({ichiran,seiseki,shikumi}[v[0]]||(()=>{if(v[1]){const r=D.races.find(r=>r.id===v[1]);if(r)cur=r}chips();yosou()}))()}
+const T0=r=>Date.parse(`${D.day}T${r.start.padStart(5,'0')}:00+09:00`),gone=r=>Date.now()>T0(r),rank=r=>['G1','G2','G3'].findIndex(g=>r.cls.includes(`(${g})`)),main=[...D.races].sort((a,b)=>((rank(a)+9)%9-(rank(b)+9)%9)||(b.r===11)-(a.r===11)||T0(b)-T0(a))[0];
+cur=main;
+$('#foot').textContent=`${D.day.replace(/-/g,'/')}のレース。過去の結果は${D.upto.replace(/-/g,'/')}まで。計算したのは${D.made}です。この予想は当たることも、利益も約束しません。馬券は20歳になってから、なくなっても困らない金額で。`;
+$('#places').onclick=e=>{const b=e.target.closest('[data-p]');if(b){cur=D.races.find(r=>r.place===b.dataset.p&&r.r===cur.r)||D.races.find(r=>r.place===b.dataset.p);open=null;pop=false;msg='';draw()}};
+$('#chips').onclick=e=>{const b=e.target.closest('[data-r]');if(b){cur=D.races.find(r=>r.id===b.dataset.r);open=null;pop=false;msg='';if(location.hash.length>7)history.replaceState(null,'','#yosou');draw()}};
+$('#main').addEventListener('click',e=>{let b;const s=cur&&st(cur);if(e.target.id==='popen'){pop=true;msg='';yosou();$('#pt').focus({preventScroll:true})}else if(e.target.id==='pno'){pop=false;msg='';yosou()}else if(e.target.id==='pgo')putOdds();else if(b=e.target.closest('[data-tk]')){tk=+b.dataset.tk;yosou();$(`[data-tk="${tk}"]`).focus({preventScroll:true})}else if(b=e.target.closest('[data-out]')){const h=s.h[b.dataset.out]??={};h.out=!h.out;save();yosou()}else if(b=e.target.closest('[data-g]')){s.going=b.dataset.g;save();yosou()}else if(e.target.id==='reset'){delete S[cur.id];save();yosou()}else if(b=e.target.closest('button[data-n]')){const n=+b.dataset.n,pk=b.classList.contains('pick');open=open===n&&!pk?null:n;yosou();if(pk)$('#n'+n).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});else $('#n'+n+'>button').focus({preventScroll:true})}});
+$('#main').addEventListener('change',e=>{const i=e.target;if(!i.dataset.k)return;const h=st(cur).h[i.dataset.h]??={},v=parseFloat(i.value.normalize('NFKC').replace(',','.')),ok=i.dataset.k==='o'?v>=1&&v<1000:v>=300&&v<=700;if(ok)h[i.dataset.k]=v;else delete h[i.dataset.k];save();yosou()});
+$('#main').addEventListener('submit',e=>{e.preventDefault();F.w=$('#w').value;list();$('#w').blur()});
+$('#main').addEventListener('input',e=>{if(e.target.id==='w'){F.w=e.target.value;list()}});
+$('#main').addEventListener('click',e=>{let b;if(b=e.target.closest('[data-fp]')){F.p=b.dataset.fp;ichiran()}else if(b=e.target.closest('[data-fo]')){F.o=b.dataset.fo;ichiran()}else if(e.target.id==='more'){document.querySelectorAll('#rec [hidden]').forEach(x=>x.hidden=false);e.target.remove()}else if(b=e.target.closest('[data-go]')){cur=D.races.find(r=>r.id===b.dataset.go);open=b.dataset.h?+b.dataset.h:null;pop=false;msg='';location.hash='yosou';draw();scrollTo(0,0);if(open)$('#n'+open)?.scrollIntoView()}});
+addEventListener('hashchange',draw);
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({id:cur.id,open}));const go=d=>{if(d?.id){cur=D.races.find(r=>r.id===d.id)||cur;open=d.open}draw()};hot?.ready?hot.ready(go):go(hot?.data);
+window.__calc=calc;window.__tri=tri;window.__read=readOdds;
+}
+</script></body></html>
