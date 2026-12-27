@@ -22,7 +22,7 @@ nav a[aria-current=page]{background:var(--turf2);color:#fff}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-block:12px 14px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;border:0;border-radius:12px;background:#0d4f33;color:#fff;padding:6px 12px;min-height:52px;line-height:1.3;font-size:13px;text-align:center}.chips b{display:block;font-size:17px}
 .chips button[aria-pressed=true]{background:var(--gold);color:#241c00}
-.race{padding:18px 0 0;position:relative}
+.race{padding-top:18px;position:relative}
 .race h1{font-size:34px;line-height:1.1;font-weight:800}.race p{font-size:14px;color:#d5e9dd;margin-top:6px}
 .stage{margin-top:14px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:end;background:linear-gradient(#2c8a57,#1f7548 62%,#efe9d6 62%,#efe9d6 66%,#2f8f5b 66%);padding:18px 16px 0;gap:12px;overflow:hidden;position:relative}
 .stage>*{position:relative}
@@ -32,7 +32,7 @@ nav a[aria-current=page]{background:var(--turf2);color:#fff}
 .names{background:var(--turf);color:#fff}.names .g{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;padding-block:12px 18px;text-align:center}
 .names b{display:block;font-size:21px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}.names div+div b{font-size:18px}.names span{font-size:14px;color:#d5e9dd;display:block;margin-top:3px}
 section{padding-block:26px}section+section{border-top:1px solid var(--line)}
-.why{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}.why li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.5}
+.why{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}.why li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.5}
 .why i{font-style:normal;font-weight:800;font-size:14px;text-align:center;border-radius:8px;padding:2px 0;align-self:start}.up{background:light-dark(#dff1e6,#1d4a33);color:light-dark(#0b5a35,#a9ecc6)}.dn{background:light-dark(#fbe3e6,#4d1c25);color:light-dark(#a00f28,#ffb3be)}
 .past{margin-top:14px;padding:12px 14px;background:var(--soft);border-radius:12px;font-size:15px}.past b{font-size:18px}
 .sub{color:var(--sub);font-size:14px}
@@ -62,7 +62,7 @@ footer{padding:24px 0 48px;font-size:14px;color:var(--sub);border-top:1px solid 
 <div class="sel" id="sel"><div class="in"><div class="places" id="places"></div><div class="chips" id="chips"></div></div></div></header>
 <main id="main"></main>
 <footer><div class="in" id="foot"></div></footer>
-<script src="data.js?v=cd3ff83a"></script>
+<script src="data.js?v=3db374e1"></script>
 <script>
 {
 const D=window.KD,$=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),NM=['実力','時計の速さ','距離・枠','血統','体重・斤量','性別・年齢','騎手・厩舎','間隔'];
