@@ -713,7 +713,7 @@ views.wrun = () => {
   const w = LS.get('ws'); if (!w || w.v !== 3 || !Array.isArray(w.q)) return go('words'); if (w.i >= w.q.length) return wordsEnd(w);
   const [id, kind] = w.q[w.i], x = wordOf(id), keep = () => LS.set('ws', w), next = () => { w.i++; keep(); go('wrun'); }; if (!x || !STG[kind]) return next();
   const [cls, what] = STG[kind], who = voiceOf(x), say = t => speak(t, who); app.className = cls;
-  const shell = (hero, low, foot, top) => { app.innerHTML = `<div class="top"><button data-a="quit" aria-label="中断して単語の画面へ">${ic('x')}</button><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${w.q.length}" aria-valuenow="${w.i}" aria-label="進み具合"><i style="width:${Math.round(w.i / w.q.length * 100)}%"></i></div>${quietBtn()}</div><div class="hero"><p class="stg"><b>${top || what}</b></p>${hero}</div><div class="low"><div class="wrap stack">${low}</div></div><div class="say"><div class="wrap stack">${foot}</div></div>`; };
+  const shell = (hero, low, foot, top) => { app.innerHTML = `<div class="top"><button data-a="quit" aria-label="中断して単語の画面へ">${ic('x')}</button><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${w.q.length}" aria-valuenow="${w.i}" aria-label="進み具合"><i style="width:${Math.round(w.i / w.q.length * 100)}%"></i></div>${quietBtn()}</div><div class="hero${top ? ' r' : ''}"><p class="stg"><b>${top || what}</b></p>${hero}</div><div class="low"><div class="wrap stack">${low}</div></div><div class="say"><div class="wrap stack">${foot}</div></div>`; };
   H.quit = () => go('words'); H.quiet = () => { dev.quiet = dev.quiet ? 0 : 1; saveDev(); note(dev.quiet ? '音を出しません。' : '音を出します。'); go('wrun'); }; H.hear = say; H.next = next;
   const word = `<p class="w1 en">${esc(x.en)}</p>`, mean = (px = 'clamp(24px,7vw,32px)') => `<p class="big" style="font-size:${px}">${esc(x.ja)}</p>`, first = !known(x), rev = kind === 'rev', key = id + '|' + kind, again1 = w.miss[key];
   const opts = mix([x, ...others(x)]), label = o => rev ? `<span class="en">${esc(o.en)}</span>` : esc(o.ja), ask = rev ? mean() : word + spkBtn(spoken(x), 1);
@@ -723,7 +723,7 @@ views.wrun = () => {
   const miss = sel => { meet(); if (rev) gradeWord(id, false, w); again(w, [id, kind], 3, 3); keep(); shell(rev ? mean(19 + 'px') + word + spkBtn(spoken(x), 1) : ask + mean(19 + 'px'), list(sel), '<button class="cta" data-a="next">次へ</button>', sel === '-' ? '答え' : 'ちがいます。正しい答え'); say(spoken(x)); };
   const right = () => {
     meet(); if (rev) { gradeWord(id, true, w); if (w.rv.includes(id) && !again1) tally('r'); } keep(); const u = usage(x), html = usesHTML(x), drop = !again1 && !w.rv.includes(id);
-    shell(`${word}${spkBtn(spoken(x), 1)}${mean('20px')}${u.kinds ? `<p class="stg">${u.kinds}</p>` : ''}`, html ? '<h3>使い方</h3>' + html : '', `<div class="${drop ? 'row two' : 'stack'}">${drop ? '<button class="btn" data-a="skip">もう出さない</button>' : ''}<button class="cta" data-a="next">次へ</button></div>`, `${ic('ok')}正解`); say(spoken(x));
+    shell(`${word}${spkBtn(spoken(x), 1)}<p class="big" style="font-size:20px">${esc(x.ja)}${u.kinds ? `<span class="kd">${u.kinds}</span>` : ''}</p>`, html ? '<h3>使い方</h3>' + html : '', `<div class="${drop ? 'row two' : 'stack'}">${drop ? '<button class="btn" data-a="skip">もう出さない</button>' : ''}<button class="cta" data-a="next">次へ</button></div>`, `${ic('ok')}正解`); say(spoken(x));
   };
   H.o = v => v === id ? right() : miss(v); H.dk = () => miss('-');
   // Known well: it is not asked again, and another word takes its place.
