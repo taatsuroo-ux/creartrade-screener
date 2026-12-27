@@ -698,13 +698,13 @@ function gradeWord(id, ok, w) {
 }
 const STG = {pick:['noon', '意味はどれ？'], rev:['pm', '英語ではどれ？']};
 const spkBtn = (t, big) => hasVoice() ? `<button class="${big ? 'spk' : 'btn'}" data-a="hear" data-v="${esc(t)}" aria-label="聞く">${ic('spk')}${big ? '' : '聞く'}</button>` : '';
-const senses = ja => ja.replace(/（.*?）/g, '').split('、'), sort1 = ja => { const t = senses(ja)[0]; return /[うくぐすつぬぶむる]$/.test(t) ? 'v' : /[いなの]$/.test(t) ? 'a' : /[にでとく]$/.test(t) ? 'd' : 'n'; };
+let USES = null; const senses = ja => ja.replace(/（.*?）/g, '').split('、'), useLine = x => x.n >= 0 ? (USES ??= (window.USES || '').split(/[\t\n]/))[x.n] || '' : '', sort1 = x => { const k = useLine(x)[0], t = senses(x.ja)[0]; return k || (/[うくぐすつぬぶむる]$/.test(t) ? '動' : /[いなの]$/.test(t) ? '形' : '名'); };
 // Three wrong words of the same kind, none of them also right.
-function others(x) { const my = new Set(senses(x.ja)), kind = sort1(x.ja), out = [], used = new Set([x.ja]); for (const same of [1, 0]) for (let t = 0; t < 400 && out.length < 3; t++) { const w = BUILT[Math.floor(Math.random() * BUILT.length)]; if (w.id === x.id || w.en === x.en || used.has(w.ja) || same && sort1(w.ja) !== kind || senses(w.ja).some(s => my.has(s))) continue; used.add(w.ja); out.push(w); } return out; }
+function others(x) { const my = new Set(senses(x.ja)), kind = sort1(x), out = [], used = new Set([x.ja]); for (const same of [1, 0]) for (let t = 0; t < 400 && out.length < 3; t++) { const w = BUILT[Math.floor(Math.random() * BUILT.length)]; if (w.id === x.id || w.en === x.en || used.has(w.ja) || same && sort1(w) !== kind || senses(w.ja).some(s => my.has(s))) continue; used.add(w.ja); out.push(w); } return out; }
 // How a word is used: its kinds, short word groups with their meaning, and a note.
-let USES = null; const KINDS = {動:'動詞', 名:'名詞', 形:'形容詞', 副:'副詞', 前:'前置詞', 接:'接続詞', 代:'代名詞', 間:'間投詞'};
+const KINDS = {動:'動詞', 名:'名詞', 形:'形容詞', 副:'副詞', 前:'前置詞', 接:'接続詞', 代:'代名詞', 間:'間投詞'};
 function usage(x) {
-  USES ??= (window.USES || '').split(/[\t\n]/); const [k = '', g = '', memo = ''] = (x.n >= 0 ? USES[x.n] || '' : x.use ? '|' + x.use : '').split('|');
+  const [k = '', g = '', memo = ''] = (useLine(x) || (x.use ? '|' + x.use : '')).split('|');
   return {kinds: [...k].map(c => KINDS[c]).filter(Boolean).join('・'), list: g.split(';').map(p => p.split('=')).filter(p => p[0] && p[1]).map(([en, ja]) => ({en: en.replaceAll('~', x.en), html: en.split('~').map(esc).join(`<b>${esc(x.en)}</b>`), ja})), memo};
 }
 const usesHTML = x => { const u = usage(x); return u.list.length ? `<div class="uses">${u.list.map(p => `<button data-a="hear" data-v="${esc(p.en)}" aria-label="${esc(p.en)} を聞く"><span><span class="en">${p.html}</span><span class="sm">${esc(p.ja)}</span></span>${hasVoice() ? ic('spk') : ''}</button>`).join('')}</div>${u.memo ? `<p class="memo">${esc(u.memo)}</p>` : ''}` : ''; };
