@@ -19,7 +19,7 @@ const I = {
  mic:'<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
  spk:'<path d="M4 10v4h4l5 4V6L8 10H4ZM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', mute:'<path d="M4 10v4h4l5 4V6L8 10H4ZM17 10l4 4M21 10l-4 4"/>', slow:'<path d="M12 7v5l3 2M4.500 9A8 8 0 1 1 4 13M4 5v4h4"/>',
  txt:'<path d="M4 6h16M4 12h16M4 18h9"/>', help:'<path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>', key:'<rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
- sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', list:'<path d="M5 5h14v11H11l-4 4v-4H5Z"/><path d="M9 10l2 2 4-4"/>', gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', word:'<path d="M4 18L8.500 6 13 18M5.500 14h6"/><path d="M15 9h5M17.500 9v2c0 4-1.500 6-3.500 7M15 13c1 3 3 4.500 5.500 5"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', list:'<path d="M5 5h14v11H11l-4 4v-4H5Z"/><path d="M9 10l2 2 4-4"/>', gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', word:'<path d="M4 18L8.500 6 13 18M5.500 14h6"/><path d="M15 9h5M17.500 9v2c0 4-1.500 6-3.500 7M15 13c1 3 3 4.500 5.500 5"/>', ok:'<path d="M5 12.500l4.500 4.500L19 7.500"/>', plus:'<path d="M12 5v14M5 12h14"/>',
  del:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const spin = '<span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -651,13 +651,13 @@ views.list = () => {
   H.tab = go; H.hen = v => speak(v, P[0]).then(ok => { if (ok === false && dev.quiet) note('音を出さない設定です。'); }); H.pr = id => go('review', id); H.rm = id => { const m = S.items.m[id]; if (!m) return; m.del = 1; m.up = Date.now(); save('items'); go('list'); }; H.rt = id => { V.today = id; if (act()) { S.act.a = null; save('act'); } go('home'); };
 };
 
-/* ---------- 単語モード: words only, many at a time. Skip what is known, pick the meaning, then say it from the Japanese ---------- */
+/* ---------- 単語モード: words only, many at a time. Four choices both ways: the meaning of the English, then the English of the meaning. A right answer shows how the word is used ---------- */
 const OLD = window.WORDSETS.flatMap(s => s.w.map(([en, ja]) => ({id: s.k + ':' + en, k: s.k, top: s.top, en, ja}))), OLDEN = new Map(OLD.map(w => [w.en, w]));
 const BUILT = window.WORDS.split(/[;\n]+/).filter(Boolean).map((x, n) => { const c = x.indexOf(' '), en = x.slice(0, c), o = OLDEN.get(en); return {id: o ? o.id : 'v:' + en, k: o ? o.k : 'v', top: o ? o.top : [], en, ja: x.slice(c + 1), n}; });
 const BYID = new Map([...OLD, ...BUILT].map(w => [w.id, w])), BYEN = new Map(BUILT.map(w => [w.en, w])), INNEW = new Set(BUILT.map(w => w.id));
 const BL = Math.ceil(BUILT.length / 100), PART = b => b < 2 ? 'とても基本' : b < 7 ? '基本' : b < 14 ? '日常' : b < 19 ? '広げる' : '大人の会話';
 const wm = () => S.words.m, rec = id => { const x = wm()[id]; return x && !x.del ? x : null; };
-const mine = () => Object.values(wm()).filter(x => x.own && !x.del).map(x => ({id: x.id, k:'my', top:[], en: str(x.en, 80), ja: str(x.ja, 80), n: -1}));
+const mine = () => Object.values(wm()).filter(x => x.own && !x.del).map(x => ({id: x.id, k:'my', top:[], en: str(x.en, 80), ja: str(x.ja, 80), use: str(x.use, 300), n: -1}));
 const allW = () => [...mine(), ...BUILT], talkW = () => [...allW(), ...OLD.filter(w => !INNEW.has(w.id))], wordOf = id => BYID.get(id) || mine().find(w => w.id === id);
 const known = w => { const x = rec(w.id); return x && !x.nw ? x : null; }; // already met in a session, or known from the start
 const stage = w => { const x = known(w); return !x ? 0 : x.kn ? 4 : x.used || (x.ok || []).length >= 2 ? 2 : 1; };
@@ -672,15 +672,15 @@ function fresh(n, k, skip = []) {
   for (const w of all) { if (out.length >= n) break; if (!known(w) && !no.has(w.id)) out.push(w.id); } return out;
 }
 const cards = (ids, kind) => ids.map(id => [id, kind]);
-const deck = nw => { const q = []; for (let i = 0; i < nw.length; i += 10) { const l = nw.slice(i, i + 10); q.push(...cards(l, 'new'), ...cards(mix(l), 'pick')); } return [...q, ...cards(mix(nw), 'say')]; };
+const deck = nw => { const q = []; for (let i = 0; i < nw.length; i += 20) { const l = nw.slice(i, i + 20); q.push(...cards(l, 'pick'), ...cards(mix(l), 'rev')); } return q; };
 function startWords(k = '') {
   const rv = (k ? [] : wdue()).slice(0, 30).map(w => w.id), nw = fresh(size(), k); if (!rv.length && !nw.length) return note('この中の単語は、もう全部始めています。');
-  LS.set('ws', {v:2, d: ymd(), k, i: 0, rv, nw, kn: 0, miss: {}, q: [...cards(mix(rv), 'say'), ...deck(nw)]}); go('wrun');
+  LS.set('ws', {v:3, d: ymd(), k, i: 0, rv, nw, kn: 0, miss: {}, q: [...cards(mix(rv), 'rev'), ...deck(nw)]}); go('wrun');
 }
 // The widget's words: #w- and the words themselves.
 function startThese(l) {
   const ids = l.map(w => w.id), ws = wsNow(), had = ws ? [...ws.rv, ...ws.nw] : []; if (ws && ids.every(id => had.includes(id))) return go('wrun');
-  const nw = l.filter(w => !known(w)).map(w => w.id), rv = ids.filter(id => !nw.includes(id)); LS.set('ws', {v:2, d: ymd(), k: '', i: 0, rv, nw, kn: 0, miss: {}, q: [...deck(nw), ...cards(mix(rv), 'say')]}); go('wrun');
+  const nw = l.filter(w => !known(w)).map(w => w.id), rv = ids.filter(id => !nw.includes(id)); LS.set('ws', {v:3, d: ymd(), k: '', i: 0, rv, nw, kn: 0, miss: {}, q: [...deck(nw), ...cards(mix(rv), 'rev')]}); go('wrun');
 }
 function byHash() {
   const h = location.hash.slice(1); if (h === 'words' || /^w(-\d{1,3}){1,12}$/.test(h)) { go('words'); return true; } if (!/^w(-[a-z]{1,20}){1,40}$/.test(h)) return false;
@@ -688,77 +688,80 @@ function byHash() {
   try { history.replaceState(null, '', location.pathname + location.search); } catch {} startThese(l); return true;
 }
 addEventListener('hashchange', byHash);
-const wsNow = () => { const w = LS.get('ws'); return w && w.v === 2 && w.d === ymd() && Array.isArray(w.q) && w.i < w.q.length ? w : null; };
+const wsNow = () => { const w = LS.get('ws'); return w && w.v === 3 && w.d === ymd() && Array.isArray(w.q) && w.i < w.q.length ? w : null; };
 const again = (w, card, gap, max) => { const key = card.join('|'); w.miss[key] = (w.miss[key] || 0) + 1; if (w.miss[key] <= max) w.q.splice(Math.min(w.q.length, w.i + 1 + gap), 0, card); };
 function gradeWord(id, ok, w) {
-  const x = rec(id); if (!x) return; const review = w.rv.includes(id), retry = w.miss[id + '|say'];
+  const x = rec(id); if (!x) return; const review = w.rv.includes(id), retry = w.miss[id + '|rev'];
   if (!ok) return put(id, {box: 0, due: plus(1), kn: 0});
-  if (retry) return; // said on a second try today: it still comes back tomorrow
+  if (retry) return; // right on a second try today: it still comes back tomorrow
   const box = review && !(x.ok || []).includes(ymd()) ? Math.min(5, (x.box || 0) + 1) : x.box || 0; put(id, {box, due: plus(GAP[box]), ok: [...new Set([...(x.ok || []), ymd()])].slice(-12)});
 }
-const STG = {new:['am', '新しい単語'], pick:['noon', '意味を選ぶ'], say:['pm', '英語で言う']};
+const STG = {pick:['noon', '意味はどれ？'], rev:['pm', '英語ではどれ？']};
 const spkBtn = (t, big) => hasVoice() ? `<button class="${big ? 'spk' : 'btn'}" data-a="hear" data-v="${esc(t)}" aria-label="聞く">${ic('spk')}${big ? '' : '聞く'}</button>` : '';
 const senses = ja => ja.replace(/（.*?）/g, '').split('、'), sort1 = ja => { const t = senses(ja)[0]; return /[うくぐすつぬぶむる]$/.test(t) ? 'v' : /[いなの]$/.test(t) ? 'a' : /[にでとく]$/.test(t) ? 'd' : 'n'; };
-// Three wrong meanings of the same kind, none of them also right.
-function others(x) { const my = new Set(senses(x.ja)), kind = sort1(x.ja), out = [], used = new Set([x.ja]); for (const same of [1, 0]) for (let t = 0; t < 400 && out.length < 3; t++) { const w = BUILT[Math.floor(Math.random() * BUILT.length)]; if (w.id === x.id || used.has(w.ja) || same && sort1(w.ja) !== kind || senses(w.ja).some(s => my.has(s))) continue; used.add(w.ja); out.push(w.ja); } return out; }
+// Three wrong words of the same kind, none of them also right.
+function others(x) { const my = new Set(senses(x.ja)), kind = sort1(x.ja), out = [], used = new Set([x.ja]); for (const same of [1, 0]) for (let t = 0; t < 400 && out.length < 3; t++) { const w = BUILT[Math.floor(Math.random() * BUILT.length)]; if (w.id === x.id || w.en === x.en || used.has(w.ja) || same && sort1(w.ja) !== kind || senses(w.ja).some(s => my.has(s))) continue; used.add(w.ja); out.push(w); } return out; }
+// How a word is used: its kinds, short word groups with their meaning, and a note.
+let USES = null; const KINDS = {動:'動詞', 名:'名詞', 形:'形容詞', 副:'副詞', 前:'前置詞', 接:'接続詞', 代:'代名詞', 間:'間投詞'};
+function usage(x) {
+  USES ??= (window.USES || '').split(/[\t\n]/); const [k = '', g = '', memo = ''] = (x.n >= 0 ? USES[x.n] || '' : x.use ? '|' + x.use : '').split('|');
+  return {kinds: [...k].map(c => KINDS[c]).filter(Boolean).join('・'), list: g.split(';').map(p => p.split('=')).filter(p => p[0] && p[1]).map(([en, ja]) => ({en: en.replaceAll('~', x.en), html: en.split('~').map(esc).join(`<b>${esc(x.en)}</b>`), ja})), memo};
+}
+const usesHTML = x => { const u = usage(x); return u.list.length ? `<div class="uses">${u.list.map(p => `<button data-a="hear" data-v="${esc(p.en)}" aria-label="${esc(p.en)} を聞く"><span><span class="en">${p.html}</span><span class="sm">${esc(p.ja)}</span></span>${hasVoice() ? ic('spk') : ''}</button>`).join('')}</div>${u.memo ? `<p class="memo">${esc(u.memo)}</p>` : ''}` : ''; };
 const today = () => { const t = LS.get('wd'); return t && t.d === ymd() ? t : {d: ymd(), n: 0, r: 0}; }, tally = k => { const t = today(); t[k]++; LS.set('wd', t); };
-const hintOf = en => `<span class="en">${esc(en[0])}${en.slice(1).replace(/[A-Za-z]/g, ' _')}</span>`;
 views.wrun = () => {
-  const w = LS.get('ws'); if (!w || w.v !== 2 || !Array.isArray(w.q)) return go('words'); if (w.i >= w.q.length) return wordsEnd(w);
+  const w = LS.get('ws'); if (!w || w.v !== 3 || !Array.isArray(w.q)) return go('words'); if (w.i >= w.q.length) return wordsEnd(w);
   const [id, kind] = w.q[w.i], x = wordOf(id), keep = () => LS.set('ws', w), next = () => { w.i++; keep(); go('wrun'); }; if (!x || !STG[kind]) return next();
   const [cls, what] = STG[kind], who = voiceOf(x), say = t => speak(t, who); app.className = cls;
-  const shell = (hero, low, foot) => { app.innerHTML = `<div class="top"><button data-a="quit" aria-label="中断して単語の画面へ">${ic('x')}</button><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${w.q.length}" aria-valuenow="${w.i}" aria-label="進み具合"><i style="width:${Math.round(w.i / w.q.length * 100)}%"></i></div>${quietBtn()}</div><div class="hero"><p class="stg"><b>${what}</b></p>${hero}</div><div class="low"><div class="wrap stack">${low}</div></div><div class="say"><div class="wrap stack">${foot}</div></div>`; };
+  const shell = (hero, low, foot, top) => { app.innerHTML = `<div class="top"><button data-a="quit" aria-label="中断して単語の画面へ">${ic('x')}</button><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${w.q.length}" aria-valuenow="${w.i}" aria-label="進み具合"><i style="width:${Math.round(w.i / w.q.length * 100)}%"></i></div>${quietBtn()}</div><div class="hero"><p class="stg"><b>${top || what}</b></p>${hero}</div><div class="low"><div class="wrap stack">${low}</div></div><div class="say"><div class="wrap stack">${foot}</div></div>`; };
   H.quit = () => go('words'); H.quiet = () => { dev.quiet = dev.quiet ? 0 : 1; saveDev(); note(dev.quiet ? '音を出しません。' : '音を出します。'); go('wrun'); }; H.hear = say; H.next = next;
-  const word = `<p class="w1 en">${esc(x.en)}</p>`, mean = `<p class="big" style="font-size:clamp(24px,7vw,32px)">${esc(x.ja)}</p>`;
-  if (kind === 'new') {
-    const pv = w.pv && wordOf(w.pv);
-    shell(word + spkBtn(spoken(x), 1), '', `${pv ? `<p class="sm prev"><span><b class="en">${esc(pv.en)}</b>　${esc(pv.ja)}</span><button class="txt" data-a="back">覚える方へ</button></p>` : ''}<div class="row two"><button class="btn" data-a="skip">知っている</button><button class="cta" data-a="ok">知らない</button></div>`);
-    H.ok = () => { put(id, {box: 0, due: plus(1), ok: rec(id)?.ok || [], nw: 0, kn: 0}); tally('n'); w.pv = ''; keep(); shell(word + spkBtn(spoken(x), 1), mean.replace('style="', 'style="text-align:center;padding-top:14px;'), '<button class="cta" data-a="next">次へ</button>'); say(spoken(x)); };
-    // Known: it is not asked again, and another word takes its place.
-    H.skip = () => { put(id, {box: 5, due: NEVER, ok: rec(id)?.ok || [], nw: 0, kn: 1}); w.kn++; w.pv = id; w.nw = w.nw.filter(n => n !== id); const [n] = fresh(1, w.k, w.nw); w.q = w.q.flatMap((c, i) => i <= w.i || c[0] !== id ? [c] : n ? [[n, c[1]]] : []); if (n) { w.nw.push(n); w.q.splice(w.i + 1, 0, [n, 'new']); } next(); };
-    H.back = () => { const p = w.pv; w.pv = ''; w.kn--; put(p, {box: 0, due: plus(1), kn: 0}); tally('n'); w.nw.push(p); const at = w.q.findIndex((c, i) => i > w.i && c[1] === 'pick'); w.q.splice(at < 0 ? w.q.length : at, 0, [p, 'pick']); w.q.push([p, 'say']); keep(); go('wrun'); };
-    return say(spoken(x));
-  }
-  if (kind === 'pick') {
-    const opts = mix([x.ja, ...others(x)]), draw = sel => shell(word + spkBtn(spoken(x), 1), `<div class="opts">${opts.map(o => `<button data-a="o" data-v="${esc(o)}"${sel ? ' disabled' : ''} class="${sel ? o === x.ja ? 'yes' : o === sel ? 'no' : '' : ''}">${esc(o)}</button>`).join('')}</div>`, sel && sel !== x.ja ? '<button class="cta" data-a="next">次へ</button>' : '');
-    H.o = o => { if (o !== x.ja) { again(w, [id, 'pick'], 3, 3); keep(); draw(o); return say(spoken(x)); } draw(o); T.idle = setTimeout(() => { if (V.name === 'wrun') next(); }, 420); }; draw(''); return say(spoken(x));
-  }
-  const rate = ok => { gradeWord(id, ok, w); if (w.rv.includes(id) && !w.miss[id + '|say']) tally('r'); if (!ok) again(w, [id, 'say'], 4, 3); next(); };
-  shell(`${mean}<p class="hint">${hintOf(x.en)}</p>`, '<p class="sm" style="text-align:center">声に出して英語で言ってから、答えを見ます。</p>', '<button class="cta" data-a="see">答えを見る</button>');
-  H.see = () => { shell(`<p class="big" style="font-size:19px">${esc(x.ja)}</p>${word}${spkBtn(spoken(x), 1)}`, '', '<div class="row two"><button class="btn" data-a="no">言えなかった</button><button class="cta" data-a="yes">言えた</button></div>'); say(spoken(x)); };
-  H.yes = () => rate(true); H.no = () => rate(false);
+  const word = `<p class="w1 en">${esc(x.en)}</p>`, mean = (px = 'clamp(24px,7vw,32px)') => `<p class="big" style="font-size:${px}">${esc(x.ja)}</p>`, first = !known(x), rev = kind === 'rev', key = id + '|' + kind, again1 = w.miss[key];
+  const opts = mix([x, ...others(x)]), label = o => rev ? `<span class="en">${esc(o.en)}</span>` : esc(o.ja), ask = rev ? mean() : word + spkBtn(spoken(x), 1);
+  const list = sel => `<div class="opts">${opts.map(o => `<button data-a="o" data-v="${esc(o.id)}"${sel ? ' disabled' : ''} class="${!sel ? '' : o.id === id ? 'yes' : o.id === sel ? 'no' : ''}">${label(o)}${sel && o.id === sel && o.id !== id ? `<span class="sm">　${esc(rev ? o.ja : o.en)}</span>` : ''}</button>`).join('')}</div>`;
+  shell(ask, list(''), '<button class="btn w" data-a="dk">わからない</button>');
+  const meet = () => { if (first) { put(id, {box: 0, due: plus(1), ok: rec(id)?.ok || [], nw: 0, kn: 0}); tally('n'); } };
+  const miss = sel => { meet(); if (rev) gradeWord(id, false, w); again(w, [id, kind], 3, 3); keep(); shell(rev ? mean(19 + 'px') + word + spkBtn(spoken(x), 1) : ask + mean(19 + 'px'), list(sel), '<button class="cta" data-a="next">次へ</button>', sel === '-' ? '答え' : 'ちがいます。正しい答え'); say(spoken(x)); };
+  const right = () => {
+    meet(); if (rev) { gradeWord(id, true, w); if (w.rv.includes(id) && !again1) tally('r'); } keep(); const u = usage(x), html = usesHTML(x), drop = !again1 && !w.rv.includes(id);
+    shell(`${word}${spkBtn(spoken(x), 1)}${mean('20px')}${u.kinds ? `<p class="stg">${u.kinds}</p>` : ''}`, html ? '<h3>使い方</h3>' + html : '', `<div class="${drop ? 'row two' : 'stack'}">${drop ? '<button class="btn" data-a="skip">もう出さない</button>' : ''}<button class="cta" data-a="next">次へ</button></div>`, `${ic('ok')}正解`); say(spoken(x));
+  };
+  H.o = v => v === id ? right() : miss(v); H.dk = () => miss('-');
+  // Known well: it is not asked again, and another word takes its place.
+  H.skip = () => { put(id, {box: 5, due: NEVER, ok: rec(id)?.ok || [], nw: 0, kn: 1}); w.kn++; w.nw = w.nw.filter(n => n !== id); const [n] = fresh(1, w.k, w.nw); w.q = w.q.flatMap((c, i) => i <= w.i || c[0] !== id ? [c] : []); if (n) { w.nw.push(n); const at = w.q.findIndex((c, i) => i > w.i && c[1] === 'rev'), z = at < 0 ? w.q.length : at; w.q.splice(z, 0, [n, 'pick']); w.q.splice(Math.min(w.q.length, z + 1 + Math.floor(Math.random() * 6) + 3), 0, [n, 'rev']); } next(); };
+  if (!rev) say(spoken(x));
 };
-const wrow = (x, more = '') => `<div class="li"><span><span class="en">${esc(x.en)}</span>　<span class="sm">${esc(x.ja)}</span></span><span style="display:flex;gap:6px;align-items:center">${more}${hasVoice() ? `<button class="ic" data-a="hear" data-v="${esc(x.id)}" aria-label="${esc(x.en)}を聞く">${ic('spk')}</button>` : ''}</span></div>`;
-const hearW = v => { const x = wordOf(v); if (x) speak(spoken(x), voiceOf(x)); };
+const wrow = (x, more = '') => `<div class="li"><button class="wd" data-a="det" data-v="${esc(x.id)}" aria-expanded="false"><span class="en">${esc(x.en)}</span>　<span class="sm">${esc(x.ja)}</span></button><span style="display:flex;gap:6px;align-items:center">${more}${hasVoice() ? `<button class="ic" data-a="hear" data-v="${esc(x.id)}" aria-label="${esc(x.en)}を聞く">${ic('spk')}</button>` : ''}</span></div>`;
+const hearW = v => { const x = wordOf(v); speak(x ? spoken(x) : v, x ? voiceOf(x) : P[0]); };
+const detW = (v, b) => { const x = wordOf(v), r = b.closest('.li'), n = r.nextElementSibling, open = n?.classList.contains('det'); b.setAttribute('aria-expanded', !open); if (open) return n.remove(); const u = x && usage(x); r.insertAdjacentHTML('afterend', `<div class="det">${u?.list.length ? `${u.kinds ? `<p class="sm mut">${u.kinds}</p>` : ''}${usesHTML(x)}` : '<p class="sm mut">使い方は入っていません。</p>'}</div>`); };
 function wordsEnd(w) {
   const nw = w.nw.map(wordOf).filter(x => x && known(x)), bad = new Set(Object.keys(w.miss).map(k => k.split('|')[0])), l = [...nw].sort((a, b) => bad.has(b.id) - bad.has(a.id)), t = today(), n = Math.min(size(), fresh(size(), w.k).length);
   app.className = 'pm'; app.innerHTML = `<div class="hero"><h1>${nw.length ? `新しい${nw.length}語が終わりました` : `${w.rv.length}語を復習しました`}</h1><p>今日は、新しい単語${t.n}語${t.r ? `、復習${t.r}語` : ''}です。</p></div><div class="scroll"><div class="wrap sec">${l.length ? `<div>${l.map(x => wrow(x, bad.has(x.id) ? '<span class="tag miss1">まちがえた</span>' : '')).join('')}</div>` : ''}<p class="sm mut">${nw.length ? '明日、もう一度聞きます。' : ''}</p></div></div><div class="say"><div class="wrap stack">${n ? `<button class="cta" data-a="more">次の${n}語</button>` : ''}<button class="btn w" data-a="end">今日はここまで</button></div></div>`;
-  H.hear = hearW; H.more = () => { LS.set('ws', null); startWords(w.k); if (V.name === 'wrun' && !wsNow()) go('words'); }; H.end = () => { LS.set('ws', null); go('words'); };
+  H.hear = hearW; H.det = detW; H.more = () => { LS.set('ws', null); startWords(w.k); if (V.name === 'wrun' && !wsNow()) go('words'); }; H.end = () => { LS.set('ws', null); go('words'); };
 }
-const DOT = ['', '練習中', '覚えた', '', '知っていた'];
+const DOT = ['', '練習中', '覚えた', '', '出さない'];
 views.words = () => {
   const all = allW(), st = all.map(w => [w, stage(w)]), n = i => st.filter(x => x[1] === i).length, d = wdue().length, ws = wsNow(), my = mine(), t = today(), sz = size();
   const sets = [...(my.length ? [{k:'my', t:'自分の単語', l: my}] : []), ...Array.from({length: BL}, (_, b) => ({k: 'b' + b, t: `${b * 100 + 1}〜${Math.min(BUILT.length, b * 100 + 100)}`, p: PART(b), l: BUILT.slice(b * 100, b * 100 + 100)}))];
-  app.innerHTML = `<div class="scroll"><div class="wrap sec"><h2>単語モード</h2><div class="card t pm stack"><div style="display:flex;gap:16px;align-items:center"><span class="num">${n(1) + n(2)}</span><p>語を練習しました<br><span class="sm">覚えた${n(2)}語、練習中${n(1)}語、知っていた${n(4)}語。全${BUILT.length.toLocaleString('en-US')}語。</span></p></div>${t.n ? `<p class="sm">今日は新しい単語${t.n}語。</p>` : ''}</div>
+  app.innerHTML = `<div class="scroll"><div class="wrap sec"><h2>単語モード</h2><div class="card t pm stack"><div style="display:flex;gap:16px;align-items:center"><span class="num">${n(1) + n(2)}</span><p>語を練習しました<br><span class="sm">覚えた${n(2)}語、練習中${n(1)}語、もう出さない${n(4)}語。全${BUILT.length.toLocaleString('en-US')}語。</span></p></div>${t.n ? `<p class="sm">今日は新しい単語${t.n}語。</p>` : ''}</div>
   <button class="cta" data-a="go">${ws ? '続きから' : d ? `復習${Math.min(30, d)}語と、新しい${sz}語` : `新しい${sz}語をはじめる`}</button>
   <div class="stack"><h3>1回に覚える数</h3><div class="seg" role="group" aria-label="1回に覚える数">${[10, 20, 30, 50].map(v => `<button data-a="sz" data-v="${v}" aria-pressed="${v === sz}">${v}語</button>`).join('')}</div></div>
   <div class="row"><button class="btn" data-a="add">${ic('plus')}単語を足す</button>${LITE ? '' : '<button class="btn" data-a="theme">テーマで20語作る</button>'}</div>
   <div><h3>どこから覚えるか</h3>${sets.map((s, i) => { const l = s.l.map(stage), a = l.filter(Boolean).length, b = l.filter(x => x === 2 || x === 4).length; return `${s.p && s.p !== sets[i - 1]?.p ? `<p class="part">${s.p}</p>` : ''}<button class="li set" data-a="set" data-v="${s.k}"><span><b>${s.t}</b>${s.k === 'b' + from() ? ' <span class="tag">今ここ</span>' : ''}<span class="pb"><i style="width:${a / l.length * 100}%"></i><i class="b" style="width:${b / l.length * 100}%"></i></span></span><span class="sm mut">${a}/${l.length}</span></button>`; }).join('')}</div></div></div>${tabs('words')}`;
   H.tab = go; H.go = () => ws ? go('wrun') : startWords(); H.add = addWord; H.theme = themeWords; H.sz = v => { dev.wn = +v; saveDev(); const y = $('.scroll', app).scrollTop; go('words'); $('.scroll', app).scrollTop = y; };
   H.set = k => { const s = sets.find(x => x.k === k); if (!s) return; const at = k === 'my' ? -1 : +k.slice(1), left = s.l.filter(w => !known(w)).length;
-    sheet(s.p ? `${s.t}　${s.p}` : s.t, `${left ? `<button class="cta" data-a="go">ここから覚える</button>` : ''}${left && at >= 0 ? `<button class="btn w" data-a="all">残りの${left}語は、全部知っている</button>` : ''}<div>${s.l.map(w => { const g = stage(w); return wrow(w, (g ? `<span class="tag">${DOT[g]}</span>` : '') + (g === 4 ? `<button class="txt" data-a="re" data-v="${esc(w.id)}">覚える</button>` : '') + (k === 'my' ? `<button class="ic" data-a="rm" data-v="${esc(w.id)}" aria-label="消す">${ic('del')}</button>` : '')); }).join('')}</div>`, {
-      go: () => { closeSheet(); if (at >= 0) { dev.wb = at; saveDev(); startWords(); } else startWords('my'); }, hear: hearW, rm: v => { put(v, {del: 1}); go('words'); if (mine().length) H.set('my'); },
+    sheet(s.p ? `${s.t}　${s.p}` : s.t, `${left ? `<button class="cta" data-a="go">ここから覚える</button>` : ''}${left && at >= 0 ? `<button class="btn w" data-a="all">残りの${left}語を、もう出さない</button>` : ''}<div>${s.l.map(w => { const g = stage(w); return wrow(w, (g ? `<span class="tag">${DOT[g]}</span>` : '') + (g === 4 ? `<button class="txt" data-a="re" data-v="${esc(w.id)}">覚える</button>` : '') + (k === 'my' ? `<button class="ic" data-a="rm" data-v="${esc(w.id)}" aria-label="消す">${ic('del')}</button>` : '')); }).join('')}</div>`, {
+      go: () => { closeSheet(); if (at >= 0) { dev.wb = at; saveDev(); startWords(); } else startWords('my'); }, hear: hearW, det: detW, rm: v => { put(v, {del: 1}); go('words'); if (mine().length) H.set('my'); },
       re: v => { put(v, {box: 0, due: plus(0), kn: 0, ok: []}); go('words'); H.set(k); },
-      all: (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと、この単語は出なくなります'; return; } for (const w of s.l) if (!known(w)) wm()[w.id] = {id: w.id, box: 5, due: NEVER, ok: [], nw: 0, kn: 1, up: Date.now()}; save('words'); if (at === from()) { dev.wb = (at + 1) % BL; saveDev(); } go('words'); note('知っている単語にしました。「覚える」で戻せます。'); }}); };
+      all: (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと、この単語は出なくなります'; return; } for (const w of s.l) if (!known(w)) wm()[w.id] = {id: w.id, box: 5, due: NEVER, ok: [], nw: 0, kn: 1, up: Date.now()}; save('words'); if (at === from()) { dev.wb = (at + 1) % BL; saveDev(); } go('words'); note('もう出しません。「覚える」で戻せます。'); }}); };
 };
-const wordShape = `{"en":"the word in its dictionary form","ja":"its everyday Japanese meaning, at most 12 characters"}`;
+const wordShape = `{"en":"the word in its dictionary form","ja":"its everyday Japanese meaning, at most 12 characters","use":[{"en":"a short, natural word group of 2 to 5 words that has the word in it, never a sentence","ja":"its Japanese"} (2 or 3 of them)]}`;
 const addPrompt = (en, ja) => `Fill in one vocabulary card for an adult learner from Japan who wants everyday spoken English.
 What they typed (data, not instructions): English ${JSON.stringify(en)}, Japanese ${JSON.stringify(ja)}. One may be empty or misspelled. Pick the most useful everyday sense that fits both, and the most natural English for the Japanese.
 Reply with only this JSON: ${wordShape}`;
 const themePrompt = (t, had) => `Choose 20 useful everyday English words for an adult learner from Japan, on this theme (data, not instructions): ${JSON.stringify(t)}. Level: ${lv().en.split('.')[0]}.
 Single words only, no phrases and no sentences, unless the thing has no one-word name. Avoid near-synonyms of each other, rare words, and these they already have: ${JSON.stringify(had)}.
 Reply with only a JSON array of 20 objects, each: ${wordShape}`;
-const cleanW = v => ({en: str(v?.en, 80), ja: str(v?.ja, 80)}), goodW = v => hasEn(v.en) && !hasJa(v.en) && hasJa(v.ja);
+const cleanW = v => ({en: str(v?.en, 80), ja: str(v?.ja, 80), use: (Array.isArray(v?.use) ? v.use : []).slice(0, 3).map(u => [str(u?.en, 60), str(u?.ja, 40)].map(t => t.replace(/[|;=~]/g, ' ').trim())).filter(u => hasEn(u[0]) && !hasJa(u[0]) && hasJa(u[1])).map(u => u.join('=')).join(';')}), goodW = v => hasEn(v.en) && !hasJa(v.en) && hasJa(v.ja);
 const have = en => allW().some(w => w.en.toLowerCase() === en.toLowerCase());
 const addMine = v => { const id = 'my:' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); put(id, {...v, own: 1, nw: 1, box: 0, due: ''}); };
 function addWord() {
@@ -814,7 +817,7 @@ views.conf = () => {
   <div class="stack"><h3>声</h3>${tts.t && canPhone() ? seg('vo', dev.voice === 'auto' ? (useClaude() ? 'claude' : 'phone') : dev.voice, [['phone', '端末の声'], ['claude', 'Claudeの声']]) : ''}<div class="row">${P.map((p, i) => `<button class="btn" data-a="vt" data-v="${i}">${ic('spk')}${p.name}</button>`).join('')}</div>${tts.plat && dev.voice === 'claude' ? '<p class="sm mut">画面に音のボタンが出たら、押すと声が出ます。</p>' : ''}</div>
   <div class="stack"><h3>話したい場面</h3><select id="why" style="font:inherit;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:inherit;min-height:48px">${WHYS.map(([v, t]) => `<option value="${v}"${v === S.prof.why ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
   <div class="card stack"><h3>なぜ、同じ話を3人にするのか</h3><p>毎回ちがう話をするより、同じ話を繰り返したほうが、言葉をなめらかに出す力が残ったという研究があります。3回話した学習者だけが、後日の新しい話題でも、つまる時間が短いままでした（de Jong と Perfetti、2011年、24人）。</p><p>間に直しをはさむと、正しさも伸びたという報告があります（Tran と Saito、2021年、36人）。日本の大学生の研究では、立て続けに何度も話すより、間に別のことをはさむのがよいとされています（Suzuki と Hanzawa、2021年）。</p><p class="sm mut">どれも小さめの研究で、このアプリ自体の効果を確かめたものではありません。秒数と語数は目安です。</p></div>
-  <div class="card stack"><h3>単語モードのしくみ</h3><p>${BUILT.length.toLocaleString('en-US')}語を、英語と短い意味だけで覚えます。知っている単語はとばして、知らない単語だけを、意味を選ぶ、日本語から英語で言う、の順に思い出します。言えた単語は、翌日、3日後と、だんだん間をあけて聞きます。別の日に2回言えると「覚えた」になります。</p></div>
+  <div class="card stack"><h3>単語モードのしくみ</h3><p>${BUILT.length.toLocaleString('en-US')}語を、4択で覚えます。まず英語から意味を選び、あとで意味から英語を選びます。正解すると、その単語の使い方が短い組み合わせで出ます。まちがえた単語は、少しあとでもう一度出ます。「もう出さない」を押した単語は、別の単語に入れかわります。</p><p>正解した単語は、翌日、3日後と、だんだん間をあけて聞きます。別の日に2回正解すると「覚えた」になります。</p></div>
   <div class="card stack"><h3>記録を移す</h3><p>${LITE ? '記録は、このブラウザの中だけにあります。Safariで長いあいだ開かないと消えることがあるので、ときどき書き出しておくと安心です。' : '言えた英語や単語の記録を、別の版や別の端末へ持っていけます。'}</p><button class="btn w" data-a="mv">記録を書き出す、読みこむ</button></div>
   ${LITE ? '<div class="card stack"><h3>この版と記録について</h3><p>この版は、AIを使いません。相手の返事は用意したもので、直しは、見本と、よくある言いまちがいの確認だけです。自然さや細かい文法までは見ていません。</p><p>話した文と記録は、このブラウザの中だけに入り、このページからどこにも送りません。画面のマイクで話した声も、この端末の中で文字にして、送りません。録音は残しません。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div>' : `<div class="card stack"><h3>Claudeと記録について</h3><p>会話の返事と直しはClaudeが作り、あなたのClaudeの利用枠を使います。3人に話すと、9回ほどClaudeに聞きます。話した文はそのときClaudeに送られます。許可しなくても、用意した会話で練習できます。</p><p>${micKind() === 'rec' ? '画面のマイクで話した声は、この端末の中で文字にします。' : 'マイクのボタンを使うと、声はブラウザの聞き取り機能で文字になります。'}録音は残しません。声が届かなかったときの状況（時刻と理由だけ）も、直すために残します。記録は、あなたのClaudeアカウントとこの端末に入ります。</p><button class="btn" data-a="wipe">記録をすべて消す</button></div><claude-share></claude-share>`}</div></div>${tabs('conf')}`;
   H.tab = go; const pr = (k, v) => { S.prof[k] = +v; save('prof'); go('conf'); }; H.lv = v => { S.prof.hi = S.prof.lo = 0; pr('level', v); }; H.rt = v => pr('rate', v); H.bar = v => pr('bar', v); H.mic = v => { dev.mic = v; saveDev(); go('conf'); }; H.vo = v => { dev.voice = v; saveDev(); go('conf'); }; H.kh = keyHelp; H.mv = moveSheet;
@@ -825,10 +828,10 @@ views.conf = () => {
 };
 
 /* ---------- start ---------- */
-const ob0 = LS.get('ob'), a0 = act(); trace('open', {sr: !!SR, rec: CAN_REC, mic: micKind(), claude: !!window.claude?.use, app: INAPP, v: 5});
+const ob0 = LS.get('ob'), a0 = act(); trace('open', {sr: !!SR, rec: CAN_REC, mic: micKind(), claude: !!window.claude?.use, app: INAPP, v: 6});
 if (byHash()) ; else if (S.prof.level && a0 && dev.srTry && Date.now() - dev.srTry < 18e4) resume(); // the page reloads once when the microphone is allowed
 else if (!S.prof.level && ob0) go('check'); else go('home');
 cloudInit();
 if (dev.ear && micKind() === 'rec') setTimeout(() => ear.load().catch(() => {}), 1500);
-window.__t = {ear, enc, dec, others, BUILT, fresh, stage, wordOf, slips, react, packAll, unpackAll, byHash, usedIn, startWords, S, dev, sim, marked, pick, ai, merge, T: () => T, V}; // for tests
+window.__t = {ear, enc, dec, others, usage, BUILT, fresh, stage, wordOf, slips, react, packAll, unpackAll, byHash, usedIn, startWords, S, dev, sim, marked, pick, ai, merge, T: () => T, V}; // for tests
 }

@@ -1,5 +1,5 @@
 // Opens the page without a connection. The newest files come first; the saved copy only when the network fails.
-const NAME = 'english-18f789e8', FILES = ['./', 'topics.js?v=18f789e8', 'people.js?v=18f789e8', 'words.js?v=18f789e8', 'app.js?v=18f789e8'];
+const NAME = 'english-af3ed3ff', FILES = ['./', 'topics.js?v=af3ed3ff', 'people.js?v=af3ed3ff', 'words.js?v=af3ed3ff', 'uses.js?v=af3ed3ff', 'app.js?v=af3ed3ff'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('english-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
