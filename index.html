@@ -787,6 +787,7 @@ const ICON = {
 ICON.na = ICON.rand;
 const TIPS = {
   state: '指数の直近15日の値動きを、本の第8章の考え方で「ランダム」か「規律あり」かに分けています。資金の目安はこの指数で決めます。下に並ぶほかの指数は、本の手順どおり、相場全体がそろっているかを確かめるためのものです。',
+  lead: '規律のいい銘柄は、チャートが整っている順に並べた一覧です。先導株は考え方が違い、まずお金が集まっている業種（テーマ）を探し、その中でいちばん強く目立つ一頭を選びます（第4・5章）。本では、先導株に資金を集中し、同じ業種のほかの銘柄には手を広げません。業種の多くが一緒に上がっている（群れで動く）ほど、流れは本物です。チャートが整っていても、お金が集まっていない業種の銘柄は先導株になりません。',
   book: '本のスクリーニングの順番です。最低条件（日本は株価1,000円以上・出来高40万株以上）で絞り、上昇率の上位100銘柄を出し、約3か月の日足でいちばん整ったチャートを探します。数字は約3か月（60日）の規律の点数で、15日の点数より低めに出ます。最後は自分の目でチャートを見て、迷ったら見送ります。',
   ex: '手持ち資金のうち株に入れてよい割合の目安です（第9章）。地合いと先導株の強さから決まり、ランダムな相場ではほぼ現金で待ちます。',
   pick: '上向きで、株価・出来高・売買代金の条件を満たし、規律が5点以上の銘柄を、点数が高い順に並べています。株価が大きく飛んだ日やストップ高・安の日がある銘柄、値動きがほぼ止まった銘柄は外しています。点数は7点以上が「規律あり」です。',
@@ -824,7 +825,7 @@ function today() {
     const IV = {big: '大', mid: '中', small: '小'}, S = SUM(mk);
     let pickHtml = picks.map(x => `<div class="pick"><b>${esc(x.s.name)}</b><div class="pt${x.d.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.d.score}点">${x.d.score}</div><span>${why(x)}</span></div>`).join('');
     let secHtml = secs.map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>上向き ${x.up}/${x.n}銘柄・資金流入 ${x.flow}位${x.best ? '・いちばん強いのは' + esc(x.best.s.name) + '（' + x.best.d.score + '点）' : ''}</span></div>`).join('');
-    let ixHtml = '', bookHtml = '', bestHtml = '', scope = `このページの${pool.length}銘柄から選んでいます。`, exPct = ex.pct, watchTxt = watch, key = ic.key, idxScore = id.score, lastDt = last;
+    let ixHtml = '', leadHtml = '', bookHtml = '', bestHtml = '', scope = `このページの${pool.length}銘柄から選んでいます。`, exPct = ex.pct, watchTxt = watch, key = ic.key, idxScore = id.score, lastDt = last;
     if (S) {
       const by = Object.fromEntries(S.stocks.map(z => [z.c, z])), P = S.picks.slice(0, 3).map(c => by[c]).filter(Boolean);
       const fl = S.sectors.find(x => x.fr === 1), Lz = fl && fl.best ? by[fl.best] : P[0];
@@ -837,6 +838,11 @@ function today() {
       const IXW = {up: '規律ある上昇', mid: 'やや規律あり', rand: 'ランダム', down: '規律ある下落', na: '判定できない'};
       if (S.ixs) ixHtml = `<ul class="ixs" aria-label="指数の確認">${S.ixs.map(x => x.na ? `<li><b>${esc(x.n)}</b><span>取得できませんでした</span></li>`
         : `<li class="${x.k}"><b>${esc(x.n)}</b><span>${IXW[x.k] || x.k}・規律${x.s}点・5日 ${pct(x.d5)}</span></li>`).join('')}</ul>`;
+      // 第5章: お金が集まっている業種と、その中でいちばん強い銘柄（先導株）
+      if (S.leaders) leadHtml = `<h4>先導株（お金が集まる業種のいちばん強い銘柄）${tipBtn('lead', 'tp-ld-' + mk)}</h4><p class="tip" id="tp-ld-${mk}" hidden>${TIPS.lead}</p>
+        <p class="note" style="margin:0">条件を満たす銘柄を${S.groupsN}の業種に分け、5日の上昇率と売買代金の増え方で、お金が集まっている順に並べました。</p>
+        ${S.leaders.length ? S.leaders.map(L => by[L.c] ? `<a class="pick lk" href="#c=${mk}:${encodeURIComponent(L.c)}"><b>${esc(by[L.c].n)} <small class="miss">${esc(L.c)}</small></b><div class="pt${by[L.c].s >= 7 ? ' hi' : ''}" aria-label="規律 ${by[L.c].s}点">${by[L.c].s}</div><span>${esc(L.g)}・資金流入 ${L.fr}位・${L.pk ? `業種の${L.up}/${L.n}銘柄が上向きで群れで動く` : `業種で上向きは${L.up}/${L.n}銘柄`}${L.co ? `・ほぼ同じ強さが${L.co}銘柄` : ''}・5日で${pct(by[L.c].d5)}${L.br ? '・<b class="dn">崩れの兆しあり</b>' : ''}</span></a>` : '').join('')
+          : '<p class="none">今は、上向きで規律が5点以上の先導株がいる業種はありません。</p>'}`;
       // 本のスクリーニングのステップ2〜3: 上昇率の上位100銘柄から、3か月のチャートがいちばん整った銘柄
       if (S.book && S.book.top.length) bookHtml = `<h4>本の手順で見つけた整ったチャート${tipBtn('book', 'tp-bk-' + mk)}</h4><p class="tip" id="tp-bk-${mk}" hidden>${TIPS.book}</p>
         <p class="note" style="margin:0">株価と出来高の最低条件を満たす銘柄を5日の上昇率で並べた上位${S.book.n}銘柄（5日で${pct(S.book.min5)}以上）を、3か月の規律の高い順に並べました。</p>
@@ -863,6 +869,7 @@ function today() {
       <h4>規律のいい銘柄${tipBtn('pick', 'tp-pk-' + mk)}</h4><p class="tip" id="tp-pk-${mk}" hidden>${TIPS.pick}</p>
       <p class="note" style="margin:0">${scope}</p>${caution}
       ${pickHtml || '<p class="none">上向きで条件を満たし、規律が5点以上の銘柄はありません。</p>'}
+      ${leadHtml}
       ${bookHtml}
       <h4>規律のいいセクター${tipBtn('sec', 'tp-sc-' + mk)}</h4><p class="tip" id="tp-sc-${mk}" hidden>${TIPS.sec}</p>
       ${secHtml || '<p class="none">比べられるセクターがありません。</p>'}

@@ -144,13 +144,16 @@ const sectors = Object.entries(byS).filter(([, l]) => l.length >= 3).map(([g, l]
 }).sort((a, b) => b.avg - a.avg || b.up - a.up);
 const flowRank = [...sectors].sort((a, b) => (b.inflow ?? -99) - (a.inflow ?? -99));
 for (const x of sectors) x.fr = flowRank.indexOf(x) + 1;
+// chapter 5: money flows into a theme as a group, and its strongest one is the leader. Sectors in order of inflow, with their leader
+const leaders = TH.groups.map((gr, i) => ({ gr, fr: i + 1 })).filter(x => x.gr.top && x.gr.members.length >= 2 && !x.gr.top.it.s.fl).slice(0, 5)
+  .map(({ gr, fr }) => ({ g: gr.group, c: gr.top.it.code, fr, n: gr.members.length, up: gr.members.filter(m => m.d.dir > 0).length, pk: gr.pack ? 1 : 0, br: gr.broken ? 1 : 0, co: gr.co.length, in5: r1(gr.gainAvg) }));
 // the book's steps 2 and 3: price and volume floor, the top 100 by 5-day rise, then the cleanest 3-month charts
 const bkPool = out.filter(s => s.bk && s.s != null && !s.fl && !s.old && s.s3 != null).sort((a, b) => b.d5 - a.d5).slice(0, 100);
 const bookTop = [...bkPool].sort((a, b) => b.s3 - a.s3 || b.s - a.s).slice(0, 5).map(s => s.c);
 const failed = Object.keys(B.failed).map(y => (uni.find(u => u.yahoo === y) || { code: y }).code);
 const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const sum = { mk, at: now + '（日本時間）', idx: { n: mk === 'us' ? 'S&P500' : '日経平均', s: ixD.score, k: ixC.key, dt: ix.rows[ix.rows.length - 1][0] },
-  ixs: IXS, book: { n: bkPool.length, min5: bkPool.length ? bkPool[bkPool.length - 1].d5 : null, top: bookTop },
+  ixs: IXS, leaders, groupsN: TH.groups.length, book: { n: bkPool.length, min5: bkPool.length ? bkPool[bkPool.length - 1].d5 : null, top: bookTop },
   best: bestOut, hist: H.slice(-15).reverse(), rec, total: out.length, scored: out.filter(s => s.s != null).length, gate: items.length, failed, picks, sectors: sectors.slice(0, 12), stocks: out };
 fs.writeFileSync(sumPath, `window.CT_SUM_${mk.toUpperCase()}=` + JSON.stringify(sum) + ';\n');
 // widget file: both markets, each written by its own run
