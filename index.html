@@ -838,11 +838,16 @@ function today() {
       const IXW = {up: '規律ある上昇', mid: 'やや規律あり', rand: 'ランダム', down: '規律ある下落', na: '判定できない'};
       if (S.ixs) ixHtml = `<ul class="ixs" aria-label="指数の確認">${S.ixs.map(x => x.na ? `<li><b>${esc(x.n)}</b><span>取得できませんでした</span></li>`
         : `<li class="${x.k}"><b>${esc(x.n)}</b><span>${IXW[x.k] || x.k}・規律${x.s}点・5日 ${pct(x.d5)}</span></li>`).join('')}</ul>`;
-      // 第5章: お金が集まっている業種と、その中でいちばん強い銘柄（先導株）
-      if (S.leaders) leadHtml = `<h4>先導株（お金が集まる業種のいちばん強い銘柄）${tipBtn('lead', 'tp-ld-' + mk)}</h4><p class="tip" id="tp-ld-${mk}" hidden>${TIPS.lead}</p>
-        <p class="note" style="margin:0">条件を満たす銘柄を${S.groupsN}の業種に分け、5日の上昇率と売買代金の増え方で、お金が集まっている順に並べました。</p>
-        ${S.leaders.length ? S.leaders.map(L => by[L.c] ? `<a class="pick lk" href="#c=${mk}:${encodeURIComponent(L.c)}"><b>${esc(by[L.c].n)} <small class="miss">${esc(L.c)}</small></b><div class="pt${by[L.c].s >= 7 ? ' hi' : ''}" aria-label="規律 ${by[L.c].s}点">${by[L.c].s}</div><span>${esc(L.g)}・資金流入 ${L.fr}位・${L.pk ? `業種の${L.up}/${L.n}銘柄が上向きで群れで動く` : `業種で上向きは${L.up}/${L.n}銘柄`}${L.co ? `・ほぼ同じ強さが${L.co}銘柄` : ''}・5日で${pct(by[L.c].d5)}${L.br ? '・<b class="dn">崩れの兆しあり</b>' : ''}</span></a>` : '').join('')
-          : '<p class="none">今は、上向きで規律が5点以上の先導株がいる業種はありません。</p>'}`;
+      // 第5章: お金が集まっている業種と、その中でいちばん強い銘柄（先導株）。業種ごとに1行
+      if (S.leaders) {
+        const row = L => L.c && by[L.c] ? `<a class="pick lk" href="#c=${mk}:${encodeURIComponent(L.c)}"><b>${esc(L.g)}：${esc(by[L.c].n)} <small class="miss">${esc(L.c)}</small></b><div class="pt${by[L.c].s >= 7 ? ' hi' : ''}" aria-label="規律 ${by[L.c].s}点">${by[L.c].s}</div><span>資金流入 ${L.fr}位・${L.pk ? `業種の${L.up}/${L.n}銘柄が上向きで群れで動く` : `業種で上向きは${L.up}/${L.n}銘柄`}${L.co ? `・ほぼ同じ強さが${L.co}銘柄` : ''}・5日で${pct(by[L.c].d5)}${L.br ? '・<b class="dn">崩れの兆しあり</b>' : ''}</span></a>`
+          : `<div class="pick"><b>${esc(L.g)}：先導株なし</b><div class="pt" aria-label="先導株なし">–</div><span>資金流入 ${L.fr}位・業種で上向きは${L.up}/${L.n}銘柄・上向きで規律5点以上の銘柄がありません</span></div>`;
+        const withL = S.leaders.filter(L => L.c && by[L.c]), top = withL.slice(0, 5);
+        leadHtml = `<h4>業種ごとの先導株${tipBtn('lead', 'tp-ld-' + mk)}</h4><p class="tip" id="tp-ld-${mk}" hidden>${TIPS.lead}</p>
+        <p class="note" style="margin:0">条件を満たす銘柄を業種に分け、5日の上昇率と売買代金の増え方で、お金が集まっている順に並べました。先導株がいる業種は${S.leaders.length}業種のうち${withL.length}業種です。</p>
+        ${top.map(row).join('') || '<p class="none">今は、上向きで規律が5点以上の先導株がいる業種はありません。</p>'}
+        <details class="more ldall"><summary>すべての業種の先導株（${S.leaders.length}業種）</summary>${S.leaders.map(row).join('')}</details>`;
+      }
       // 本のスクリーニングのステップ2〜3: 上昇率の上位100銘柄から、3か月のチャートがいちばん整った銘柄
       if (S.book && S.book.top.length) bookHtml = `<h4>本の手順で見つけた整ったチャート${tipBtn('book', 'tp-bk-' + mk)}</h4><p class="tip" id="tp-bk-${mk}" hidden>${TIPS.book}</p>
         <p class="note" style="margin:0">株価と出来高の最低条件を満たす銘柄を5日の上昇率で並べた上位${S.book.n}銘柄（5日で${pct(S.book.min5)}以上）を、3か月の規律の高い順に並べました。</p>

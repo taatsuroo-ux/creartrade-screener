@@ -145,8 +145,8 @@ const sectors = Object.entries(byS).filter(([, l]) => l.length >= 3).map(([g, l]
 const flowRank = [...sectors].sort((a, b) => (b.inflow ?? -99) - (a.inflow ?? -99));
 for (const x of sectors) x.fr = flowRank.indexOf(x) + 1;
 // chapter 5: money flows into a theme as a group, and its strongest one is the leader. Sectors in order of inflow, with their leader
-const leaders = TH.groups.map((gr, i) => ({ gr, fr: i + 1 })).filter(x => x.gr.top && x.gr.members.length >= 2 && !x.gr.top.it.s.fl).slice(0, 5)
-  .map(({ gr, fr }) => ({ g: gr.group, c: gr.top.it.code, fr, n: gr.members.length, up: gr.members.filter(m => m.d.dir > 0).length, pk: gr.pack ? 1 : 0, br: gr.broken ? 1 : 0, co: gr.co.length, in5: r1(gr.gainAvg) }));
+const leaders = TH.groups.map((gr, i) => ({ gr, fr: i + 1 })).filter(x => x.gr.members.length >= 2)
+  .map(({ gr, fr }) => ({ g: gr.group, c: gr.top && !gr.top.it.s.fl ? gr.top.it.code : null, fr, n: gr.members.length, up: gr.members.filter(m => m.d.dir > 0).length, pk: gr.pack ? 1 : 0, br: gr.broken ? 1 : 0, co: gr.co.length, in5: r1(gr.gainAvg) }));
 // the book's steps 2 and 3: price and volume floor, the top 100 by 5-day rise, then the cleanest 3-month charts
 const bkPool = out.filter(s => s.bk && s.s != null && !s.fl && !s.old && s.s3 != null).sort((a, b) => b.d5 - a.d5).slice(0, 100);
 const bookTop = [...bkPool].sort((a, b) => b.s3 - a.s3 || b.s - a.s).slice(0, 5).map(s => s.c);
