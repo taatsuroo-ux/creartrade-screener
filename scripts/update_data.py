@@ -60,6 +60,9 @@ def main(which):
     for mk in (["jp", "us"] if which == "all" else [which]):
         uni = json.load(open(os.path.join(ROOT, f"universe_{mk}.json")))
         todo = {u["yahoo"]: u for u in uni}
+        # more indexes for the book's first step; they are read only for the index check
+        for y in {"jp": ["2516.T"], "us": ["^NDX", "^SOX", "^RUT"]}[mk]:
+            todo.setdefault(y, {"code": y, "name": y, "yahoo": y})
         for c in core:
             if c["market"] == mk: todo.setdefault(c["yahoo"], {"code": c["code"], "name": c["name"], "yahoo": c["yahoo"]})
         t0 = time.time(); got, failed = {}, {}

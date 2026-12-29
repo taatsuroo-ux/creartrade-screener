@@ -18,6 +18,13 @@ const prevBy = prev ? Object.fromEntries(prev.stocks.map(s => [s.c, s])) : {};
 const ixSym = mk === 'us' ? 'SPY' : '^N225', ix = B.bars[ixSym];
 if (!ix) { console.log('FAILED: no index bars for', ixSym); process.exit(1); }
 const ixD = CT.discipline(ix.rows, N), ixC = CT.classify(ixD);
+// step 1 of the book's screening: look at the main indexes, not one alone
+const IXS = (mk === 'us' ? [['SPY', 'S&P500'], ['^NDX', 'ナスダック100'], ['^SOX', '半導体（SOX）'], ['^RUT', 'ラッセル2000']] : [['^N225', '日経平均'], ['1306.T', 'TOPIX'], ['2516.T', 'グロース250']])
+  .map(([y, n]) => { const b = B.bars[y]; if (!b || b.rows.length < N + 2) return { n, na: 1 };
+    const r = b.rows, d = CT.discipline(r, N), c = r.length;
+    return { n, s: d.score, k: CT.classify(d).key, d5: r1((r[c - 1][4] / r[c - 6][4] - 1) * 100), dt: r[c - 1][0] }; });
+// the book looks at about 3 months of daily bars when it picks the cleanest chart
+const N3 = 60;
 
 function flags(rows) {
   const f = [], s = rows.slice(-N - 1);
@@ -59,9 +66,12 @@ for (const u of uni.concat(core.filter(c => c.market === mk && !c.index && !uni.
   const s = Object.assign(base, {
     s: d.score, dir: d.dir, r15: r1(d.ret), d5: r1(sc.d5), v: r1(sc.value), m: d.mess, in: sc.inertia, pl: r1(dd),
     st: a ? a.status : 'none', rr: a && a.rr ? r1(a.rr) : undefined, sp: r2(stop), spp: r1(Math.max(2, (1 - stop / last[4]) * 100)),
-    ps: (CT.discipline(rows.slice(0, -1), N) || {}).score, rl: ign ? 1 : 0, ex: ex.pct, ga: g ? g.action : undefined, ok: sc.ok ? 1 : 0, fl: flags(rows)
+    ps: (CT.discipline(rows.slice(0, -1), N) || {}).score, dy: r1(sc.day),
+    bk: last[4] >= t.minPrice && last[5] >= t.minVol * 1e4 ? 1 : 0, rl: ign ? 1 : 0, ex: ex.pct, ga: g ? g.action : undefined, ok: sc.ok ? 1 : 0, fl: flags(rows)
   });
   if (!s.fl.length) delete s.fl;
+  const d3 = n > 40 ? CT.discipline(rows, Math.min(N3, n - 1)) : null;
+  if (d3) s.s3 = d3.dir > 0 ? d3.score : -d3.score;
   out.push(s);
   if (sc.ok) items.push({ code: u.code, name: s.n, group: u.sector, rows, s });
 }
@@ -134,9 +144,13 @@ const sectors = Object.entries(byS).filter(([, l]) => l.length >= 3).map(([g, l]
 }).sort((a, b) => b.avg - a.avg || b.up - a.up);
 const flowRank = [...sectors].sort((a, b) => (b.inflow ?? -99) - (a.inflow ?? -99));
 for (const x of sectors) x.fr = flowRank.indexOf(x) + 1;
+// the book's steps 2 and 3: price and volume floor, the top 100 by 5-day rise, then the cleanest 3-month charts
+const bkPool = out.filter(s => s.bk && s.s != null && !s.fl && !s.old && s.s3 != null).sort((a, b) => b.d5 - a.d5).slice(0, 100);
+const bookTop = [...bkPool].sort((a, b) => b.s3 - a.s3 || b.s - a.s).slice(0, 5).map(s => s.c);
 const failed = Object.keys(B.failed).map(y => (uni.find(u => u.yahoo === y) || { code: y }).code);
 const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const sum = { mk, at: now + '（日本時間）', idx: { n: mk === 'us' ? 'S&P500' : '日経平均', s: ixD.score, k: ixC.key, dt: ix.rows[ix.rows.length - 1][0] },
+  ixs: IXS, book: { n: bkPool.length, min5: bkPool.length ? bkPool[bkPool.length - 1].d5 : null, top: bookTop },
   best: bestOut, hist: H.slice(-15).reverse(), rec, total: out.length, scored: out.filter(s => s.s != null).length, gate: items.length, failed, picks, sectors: sectors.slice(0, 12), stocks: out };
 fs.writeFileSync(sumPath, `window.CT_SUM_${mk.toUpperCase()}=` + JSON.stringify(sum) + ';\n');
 // widget file: both markets, each written by its own run

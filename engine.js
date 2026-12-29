@@ -226,7 +226,8 @@
     for (const x of ret) { cum += x * dir; pk = Math.max(pk, cum); dd = Math.max(dd, pk - cum); run = x * dir < 0 ? run + 1 : 0; maxRun = Math.max(maxRun, run); }
     const pull = Math.abs(net) > 0 ? dd / Math.abs(net) : 9;
     const withV = v.slice(1).filter((_, i) => Math.sign(ret[i]) === dir), agV = v.slice(1).filter((_, i) => Math.sign(ret[i]) !== dir);
-    const vr = agV.length ? mean(withV) / mean(agV) : 2;
+    // 出来高のない指数（SOXなど）は、出来高の項目を中立（0.5）にする
+    const vr = v.every(x => !x) ? 1.2 : agV.length && mean(agV) > 0 ? mean(withV) / mean(agV) : 2;
     const parts = {
       trend: f.r2,                              // 連続性（ぶれの少なさ）
       cont: clamp((share - 0.5) / 0.35),        // 第一: 同じ向きの足がどれだけ続くか
