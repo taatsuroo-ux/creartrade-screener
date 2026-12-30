@@ -503,7 +503,7 @@ function promptFor(A, turns) {
   const local = `アプリの計算だけで作った答え（参考。数字と判定はこれに合わせる）：${[A.head, ...A.paras].join(' ')}`;
   return [{role: 'user', content: `${RULES}\n\n【理論の要点】本の考え方を短くまとめたもの\n${kbText()}\n\n【今日の集計】\n${todayText()}`}]
     .concat((turns || []).flatMap(t => [{role: 'user', content: '前の質問：' + t.q}, {role: 'assistant', content: t.a}]))
-    .concat([{role: 'user', content: `【質問の銘柄】\n${facts}\n${A.notes.length ? '・' + A.notes.join('\n・') + '\n' : ''}${local}\n\n【質問】\n${P.raw}`}]);
+    .concat([{role: 'user', content: `【質問の銘柄】\n${facts}\n${staleText(A) ? `・${staleText(A)}「今日」「今」とは書かず、日付で書く。\n` : ''}${A.notes.length ? '・' + A.notes.join('\n・') + '\n' : ''}${local}\n\n【質問】\n${P.raw}`}]);
 }
 const flat = turns => turns.map(t => t.content).join('\n\n');
 // Claudeが答えの途中で使える、ページの中の調べもの
@@ -545,6 +545,18 @@ function basisHtml(A) {
 function bodyHtml(A) {
   return `<p class="akh">${esc(A.head)}</p>${A.paras.filter(Boolean).map(s => `<p>${para(s)}</p>`).join('')}${A.lack ? `<p class="akt">${esc(A.lack.list)}</p><ul class="akl">${A.lack.items.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : ''}`;
 }
+// 集計のあとに終わった取引日の数（日本は17時、米国は翌朝8時に終わったものとして数える。年末年始などの休みは除く）
+const OFF = {jp: ['12-31', '01-01', '01-02', '01-03'], us: ['01-01', '06-19', '07-04', '12-25']};
+function missed(mk, dt, now = Date.now()) {
+  const last = new Date(now + 9 * 3600e3 - (mk === 'jp' ? 17 : 32) * 3600e3).toISOString().slice(0, 10); let n = 0;
+  for (let t = Date.parse(dt + 'T00:00:00Z') + 864e5, i = 0; i < 400; t += 864e5, i++) { const d = new Date(t), k = d.toISOString().slice(0, 10); if (k > last) break; if (d.getUTCDay() % 6 && !OFF[mk].includes(k.slice(5))) n++; }
+  return n;
+}
+function staleText(A, now) {
+  const rows = A.table || A.stocks || [], mks = rows.length ? [...new Set(rows.map(x => x.mk))] : A.kind === 'market' || A.kind === 'pick' ? ['jp', 'us'] : [];
+  const o = mks.map(mk => { const S = X.sum(mk), n = S && S.idx.dt ? missed(mk, S.idx.dt, now) : 0; return n > 1 ? `${mk === 'jp' ? '日本株' : '米国株'}は${md(S.idx.dt)}の終値（そのあと${n}営業日ほどたっています）` : ''; }).filter(Boolean);
+  return o.length ? `この答えの株価は古くなっています。${o.join('、')}です。今の株価を確かめてから使ってください。` : '';
+}
 function dateLine(A) { const d = {}; for (const mk of ['jp', 'us']) { const S = X.sum(mk); if (S) d[mk] = md(S.idx.dt); } return d.jp || d.us ? `日本株は${d.jp || '–'}、米国株は${d.us || '–'}の終値で計算` : '大型・人気株だけで計算'; }
 function card(e) {
   const A = e.A, m = A.P ? money(A.P) : {}, rows = A.table || A.stocks || [], btn = (l, q) => `<button type="button" class="akq2" data-q="${esc(q)}">${esc(l)}</button>`;
@@ -553,7 +565,8 @@ function card(e) {
   if (e.st === 'ask') main = `<div class="akc" aria-busy="true"><p class="akw">${e.text ? '' : 'Claudeが考えています…'}</p><div class="akx1">${e.text ? claudeHtml(e.text) : ''}</div><button type="button" class="akstop">止める</button></div>`;
   else if (e.text) main = `<div class="akc">${claudeHtml(e.text)}</div>`;
   else main = bodyHtml(A);
-  return `${rows.length > 1 ? main + verdict : verdict + main}${e.note ? `<p class="akn">${esc(e.note)}</p>` : ''}${A.notes && A.notes.length ? `<p class="akn">${A.notes.map(esc).join('<br>')}</p>` : ''}
+  const old = staleText(A);
+  return `${old ? `<p>${esc(old)}${/github\.io$/.test(location.hostname) ? '' : '毎日の株価で答えるのは、GitHub版のほうです。'}</p>` : ''}${rows.length > 1 ? main + verdict : verdict + main}${e.note ? `<p class="akn">${esc(e.note)}</p>` : ''}${A.notes && A.notes.length ? `<p class="akn">${A.notes.map(esc).join('<br>')}</p>` : ''}
     ${A.options ? `<div class="akx">${A.options.map(o => btn(o.l, o.q)).join('')}</div>` : ''}${A.alts && A.alts.length ? `<p class="akn">ほかの候補</p><div class="akx">${A.alts.map(x => btn(tag(x), (e.q.includes(A.P.stocks[0].said) && A.P.stocks[0].said ? e.q.replace(A.P.stocks[0].said, nameOf(x) + ' ' + x.code + ' ') : nameOf(x) + ' ' + x.code + ' はどう？'))).join('')}</div>` : ''}
     ${basisHtml(A)}${A.next && A.next.length && e.st !== 'ask' ? `<div class="akx" aria-label="続けて聞く">${A.next.map(q => btn(q, q)).join('')}</div>` : ''}
     ${A.kind === 'crisis' ? '' : `<p class="akm">${dateLine(A)}</p>`}
@@ -622,5 +635,5 @@ function init(ctx) {
 }
 function drawOld() { $('ak_log').innerHTML = `<details class="more akold" id="ak_old"><summary>これまでの質問（${HIST.length}件）</summary>${HIST.map(o => `<details class="akh1"><summary>${esc(o.q)}</summary><p class="akm">${esc(o.at)}</p><div class="ako">${esc(o.plain).replace(/\n/g, '<br>')}</div></details>`).join('')}<div class="bar"><button type="button" id="ak_clear">質問の記録を消す</button></div></details>`; }
 
-g.CTASK = {init, loaded, ask, strangers, claudeHtml, KB, OUT, NICK, STOP, parse, answer, readStocks, promptFor, flat, factText, tools, setup: x => { X = x; IDXROWS = null; }, tag, nameOf, md, esc, fmt, lacks};
+g.CTASK = {init, loaded, ask, strangers, claudeHtml, KB, OUT, NICK, STOP, parse, answer, readStocks, promptFor, flat, factText, tools, setup: x => { X = x; IDXROWS = null; }, tag, nameOf, md, esc, fmt, lacks, missed, staleText};
 })(typeof window !== 'undefined' ? window : globalThis);
