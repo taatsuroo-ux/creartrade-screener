@@ -249,7 +249,7 @@ function parse(q, last) {
 const LABEL = x => x.score >= 7 ? (x.dir > 0 ? '規律ある上昇' : '規律ある下落') : x.score >= 5 ? (x.dir > 0 ? 'やや規律あり・上向き' : 'やや規律あり・下向き') : 'ランダム';
 const IXL = {up: '規律ある上昇', mid: 'やや規律あり', rand: 'ランダム', down: '規律ある下落', na: '判定できない'};
 const nameOf = x => String(/ - |\sNew$|depositary|DEPOSITORY|Sponsored|\(The\)/.test(x.name) && x.en ? x.en.replace(/^The /, '') : x.name).replace(/^株式会社|株式会社$/g, '').replace(/,?\s+(Inc\.?|Incorporated|Corporation|Corp\.?|Company|Limited|Ltd\.?|plc)$/i, '').trim();
-const tag = x => `${nameOf(x)}（${x.code}）`;
+const tag = x => nameOf(x) === x.code ? x.code : `${nameOf(x)}（${x.code}）`;
 const LV = [0, 3, 30, 60, 100];
 // 資金の目安がその値になった理由と、判定が変わるために足りないもの。engine.js の exposure() と同じ順番です
 function lacks(x) {
@@ -528,7 +528,7 @@ const para = s => esc(s).replace(/\n/g, '<br>');
 function vRow(x, m) {
   if (!x.adv) return `<li><b>${esc(tag(x))}</b><span>判定できません</span></li>`;
   const p = X.plan(x, m);
-  return `<li><b>${esc(nameOf(x))} <small>${esc(x.code)}</small></b><i class="pt${x.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.score}点">${x.score}</i><span>新しく買うなら <strong>${esc(p.vd)}</strong>／持っているなら <strong>${esc(p.hold)}</strong></span><a href="#c=${x.mk}:${encodeURIComponent(x.code)}">数字を見る</a></li>`;
+  return `<li><b>${esc(nameOf(x))} ${nameOf(x) === x.code ? '' : `<small>${esc(x.code)}</small>`}</b><i class="pt${x.score >= 7 ? ' hi' : ''}" aria-label="規律 ${x.score}点">${x.score}</i><span>新しく買うなら <strong>${esc(p.vd)}</strong>／持っているなら <strong>${esc(p.hold)}</strong></span><a href="#c=${x.mk}:${encodeURIComponent(x.code)}">数字を見る</a></li>`;
 }
 function claudeHtml(t) {
   const L = t.replace(/\*\*|__|^#+\s*/gm, '').trim().split(/\n+/), h = L.shift() || ''; let o = `<p class="akh">${esc(h)}</p>`, li = [];
