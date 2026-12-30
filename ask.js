@@ -553,7 +553,7 @@ function card(e) {
   if (e.st === 'ask') main = `<div class="akc" aria-busy="true"><p class="akw">${e.text ? '' : 'Claudeが考えています…'}</p><div class="akx1">${e.text ? claudeHtml(e.text) : ''}</div><button type="button" class="akstop">止める</button></div>`;
   else if (e.text) main = `<div class="akc">${claudeHtml(e.text)}</div>`;
   else main = bodyHtml(A);
-  return `${verdict}${main}${e.note ? `<p class="akn">${esc(e.note)}</p>` : ''}${A.notes && A.notes.length ? `<p class="akn">${A.notes.map(esc).join('<br>')}</p>` : ''}
+  return `${rows.length > 1 ? main + verdict : verdict + main}${e.note ? `<p class="akn">${esc(e.note)}</p>` : ''}${A.notes && A.notes.length ? `<p class="akn">${A.notes.map(esc).join('<br>')}</p>` : ''}
     ${A.options ? `<div class="akx">${A.options.map(o => btn(o.l, o.q)).join('')}</div>` : ''}${A.alts && A.alts.length ? `<p class="akn">ほかの候補</p><div class="akx">${A.alts.map(x => btn(tag(x), (e.q.includes(A.P.stocks[0].said) && A.P.stocks[0].said ? e.q.replace(A.P.stocks[0].said, nameOf(x) + ' ' + x.code + ' ') : nameOf(x) + ' ' + x.code + ' はどう？'))).join('')}</div>` : ''}
     ${basisHtml(A)}${A.next && A.next.length && e.st !== 'ask' ? `<div class="akx" aria-label="続けて聞く">${A.next.map(q => btn(q, q)).join('')}</div>` : ''}
     ${A.kind === 'crisis' ? '' : `<p class="akm">${dateLine(A)}</p>`}
