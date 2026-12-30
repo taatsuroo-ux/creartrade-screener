@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>クリアトレード銘柄スクリーナー</title>
+<meta name="claude:search" content="日本株と米国株の値動きの規律を1〜10点で並べ、今日の相場が動いてよい日かどうか、業種ごとの先導株、逆指値の目安と買う量を示す株のスクリーナーです。質問欄に銘柄や売買の迷いを書くと、クリアトレード理論とその日の数字で答えます。銘柄の検索、売買の記録、理論の要点の説明もあります。">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--sub:light-dark(#4a4f5a,#a9bdb1);--line:light-dark(#e3e7ea,#1d3127);--mist:light-dark(#eafaf2,#0d2219);--green:#00a862;--on:#ffffff;--bad:light-dark(#c62828,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -202,6 +203,25 @@ details.more>main{padding:4px 0 20px}
 .adv .vd.go{color:var(--green)}.adv .vd.no{color:var(--sub)}.adv .vd.bad{color:var(--bad)}
 .adv dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0}.adv dt{color:var(--sub);font-size:14px}.adv dd{margin:0;font-variant-numeric:tabular-nums}
 .adv small{display:block;color:var(--sub);font-size:13px;margin-top:8px}
+/* 質問欄 */
+.askq{padding:4px 20px 12px}.askq>h2{font-size:24px;margin:8px 0 10px}
+.akbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.akbar textarea{width:100%;min-height:52px;height:52px;max-height:160px;resize:none;font-size:17px;line-height:1.45;border-radius:12px;border:2px solid var(--green);padding:11px 12px;display:block}
+.akbar button{min-height:52px;min-width:72px;font-size:17px;font-weight:700;background:var(--green);color:var(--on);border:0;border-radius:12px}
+.akx{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#ak_ex{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#ak_ex button{flex:none}
+.akx button{min-height:40px;padding:6px 14px;font-size:15px;border-radius:99px;font-weight:500;text-align:left}
+.aka{border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;background:var(--bg)}
+.aka p{margin:0 0 10px;overflow-wrap:anywhere}.aka .akq{color:var(--sub);font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--line)}.akq small{display:block;font-size:13px}
+.aka .akh{font-size:20px;font-weight:700;line-height:1.45;margin:4px 0 10px}.aka .akt{font-weight:600;margin:12px 0 4px;font-size:15px}
+.akl{margin:0 0 12px;padding-left:1.2em}.akl li{margin-bottom:4px}.aka .akn,.aka .akm{font-size:14px;color:var(--sub)}.aka .akw{color:var(--sub)}
+.akv{background:var(--mist);border-radius:12px;padding:10px 14px;margin:0 0 12px}.akv>small{color:var(--sub);font-size:13px}.akv ul{list-style:none;margin:0;padding:0}
+.akv li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 0}.akv li+li{border-top:1px solid var(--line)}.akv small{font-weight:400;color:var(--sub)}
+.akv li span{grid-column:1/3;font-size:15px}.akv li a{grid-column:1/3;font-size:14px;color:var(--sub);padding:6px 0;justify-self:start}
+.akv .pt{font:700 17px "Space Grotesk",sans-serif;min-width:38px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--bg)}.akv .pt.hi{background:var(--green);color:var(--on)}
+.akb{margin:0 0 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px}.akb summary{cursor:pointer;padding:10px 0;min-height:44px;font-size:14px;color:var(--sub);line-height:1.5}.akb p small{color:var(--sub)}
+.akold{margin-top:8px}.akh1{border-top:1px solid var(--line)}.akh1>summary{cursor:pointer;padding:12px 0;overflow-wrap:anywhere}.ako{padding:0 0 14px;font-size:15px;overflow-wrap:anywhere}.akh1 .akm{font-size:13px;color:var(--sub);margin:0 0 6px}
+.askb{margin-top:10px;width:100%}
+@media(max-width:600px){.askq{padding:4px 16px 12px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
@@ -210,8 +230,20 @@ details.more>main{padding:4px 0 20px}
   <h1>クリアトレード銘柄スクリーナー</h1>
   <p class="lead">Mr.Kのクリアトレード理論で、今日の相場が「動いてよい日」かどうかと、見守る銘柄を日本と米国に分けて示します。</p>
   <p id="meta" class="note"></p>
-  <nav class="jump" aria-label="ページ内の移動"><a href="#sr2">銘柄を探す</a><a href="#th2">今日の結論</a><a href="#nw2">ニュース</a></nav>
+  <nav class="jump" aria-label="ページ内の移動"><a href="#ak2">質問する</a><a href="#sr2">銘柄を探す</a><a href="#th2">今日の結論</a><a href="#nw2">ニュース</a></nav>
 </header>
+
+<section class="wrap askq" aria-labelledby="ak2">
+  <h2 id="ak2">クリアトレード理論に質問する</h2>
+  <form class="akbar" id="ak_f" action="#">
+    <label for="ak_q" class="vh">質問</label>
+    <textarea id="ak_q" rows="1" placeholder="例 トヨタは今買っていい？" autocomplete="off" enterkeyhint="send" maxlength="1000"></textarea>
+    <button type="submit" id="ak_go">聞く</button>
+  </form>
+  <div class="akx" id="ak_ex" aria-label="質問の例"></div>
+  <p class="note" id="ak_mode"></p>
+  <div id="ak_log" aria-live="polite"></div>
+</section>
 
 <section class="wrap today" aria-labelledby="th2">
   <h2 id="th2">今日の結論</h2>
@@ -511,6 +543,7 @@ details.more>main{padding:4px 0 20px}
 <script src="news.js"></script>
 <script src="data/data.js"></script>
 <script src="engine.js"></script>
+<script src="ask.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -549,7 +582,9 @@ const QUAL = [['lead', 'リーダーの英断'], ['irrev', '不可逆的な変�
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 let added = load('ct_added', {}), qual = load('ct_qual', {}), gmap = load('ct_group', {});
-let memo = load('ct_memo', {}), leader = load('ct_leader', ''), scen = load('ct_scen', {}), logs = load('ct_log', []);
+let memo = load('ct_memo', {}), leader = load('ct_leader', ''), scen = load('ct_scen', {}), logs = load('ct_log', []).filter(r => r && r.idx);
+// 売買の記録は、前は観測の記録（ct_log）と同じ場所に入っていました。ct_trades へ移します
+{ const all = load('ct_log', []), tr = all.filter(r => r && !r.idx && r.nm); if (tr.length) { save('ct_trades', load('ct_trades', []).concat(tr)); save('ct_log', logs); } }
 const groupOf = s => (s.code in gmap ? gmap[s.code] : (s.group ?? GROUPS[s.code] ?? ''));
 const FX = () => MK === 'us' ? (+$('fx').value || 150) : 1;
 const mkOf = s => s.market || (/^[A-Z][A-Z.]*$/.test(s.code) ? 'us' : 'jp');
@@ -801,6 +836,11 @@ function recHtml(S, mk) {
   return `<details class="more rec"><summary>これまでのイチオシ（${R.n}日分）</summary><p class="note">${sum}選んだ日の終値からの値動きで、売買の成績ではありません。</p>
     <div class="tw"><table><thead><tr><th>選んだ日</th><th>銘柄</th><th>いままで</th><th>5日後</th><th>逆指値</th></tr></thead><tbody>${H.map(row).join('')}</tbody></table></div></details>`;
 }
+// 今日の資金の目安: 資金流入1位の業種でいちばん強い銘柄（なければ規律1位）の目安
+function watchOf(S) {
+  const by = Object.fromEntries(S.stocks.map(z => [z.c, z])), P = S.picks.slice(0, 3).map(c => by[c]).filter(Boolean), fl = S.sectors.find(x => x.fr === 1), Lz = fl && fl.best ? by[fl.best] : P[0];
+  return {by, P, Lz, exPct: Lz ? Lz.ex : CT.exposure([S.idx.k], null, null, []).pct};
+}
 function today() {
   const t0 = th();
   $('today').innerHTML = [['jp', '日本', '0000', '日経平均'], ['us', '米国', 'SPY', 'S&P500']].map(([mk, label, ix, ixn]) => {
@@ -827,10 +867,9 @@ function today() {
     let secHtml = secs.map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>上向き ${x.up}/${x.n}銘柄・資金流入 ${x.flow}位${x.best ? '・いちばん強いのは' + esc(x.best.s.name) + '（' + x.best.d.score + '点）' : ''}</span></div>`).join('');
     let ixHtml = '', leadHtml = '', bookHtml = '', bestHtml = '', scope = `このページの${pool.length}銘柄から選んでいます。`, exPct = ex.pct, watchTxt = watch, key = ic.key, idxScore = id.score, lastDt = last;
     if (S) {
-      const by = Object.fromEntries(S.stocks.map(z => [z.c, z])), P = S.picks.slice(0, 3).map(c => by[c]).filter(Boolean);
-      const fl = S.sectors.find(x => x.fr === 1), Lz = fl && fl.best ? by[fl.best] : P[0];
+      const {by, P, Lz, exPct: ex0} = watchOf(S);
       key = S.idx.k; idxScore = S.idx.s; lastDt = S.idx.dt;
-      exPct = Lz ? Lz.ex : CT.exposure([key], null, null, []).pct;
+      exPct = ex0;
       watchTxt = Lz ? `見守る先導株は<b>${esc(Lz.n)}</b>（${esc(Lz.sec)}）です。` : '今は見守る先導株がいません。';
       pickHtml = P.map(z => `<div class="pick"><b>${esc(z.n)} <small class="miss">${esc(z.c)}</small></b><div class="pt${z.s >= 7 ? ' hi' : ''}" aria-label="規律 ${z.s}点">${z.s}</div><span>${esc(z.sec)}・15日で${pct(z.r15)}・押しは最大${fmt(z.pl, 1)}%・売買代金${IV[z.in]}・${esc(md(z.dt))}の終値</span></div>`).join('');
       secHtml = S.sectors.slice(0, 3).map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>条件を満たす${x.n}銘柄のうち上向き${x.up}・資金流入 ${x.fr}位${x.best && by[x.best] ? '・いちばん強いのは' + esc(by[x.best].n) + '（' + by[x.best].s + '点）' : ''}</span></div>`).join('');
@@ -883,7 +922,7 @@ function today() {
 }
 // 売買の記録（第10章）: この端末の中だけに保存
 function tradeLog() {
-  const L = load('ct_log', []), mis = {}, kd = {};
+  const L = load('ct_trades', []), mis = {}, kd = {};
   for (const x of L) { if (x.ms) mis[x.ms] = (mis[x.ms] || 0) + 1; if (x.kd) kd[x.kd] = (kd[x.kd] || 0) + 1; }
   $('lg_sum').textContent = L.length ? `記録 ${L.length}件。${Object.entries(kd).map(([k, n]) => k + ' ' + n + '件').join('・')}${Object.keys(mis).length ? '。多い間違い：' + Object.entries(mis).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + ' ' + n + '回').join('・') : ''}` : 'まだ記録はありません。';
   $('lg_list').innerHTML = L.slice().reverse().slice(0, 30).map((x, i) => `<div class="pick" style="grid-template-columns:minmax(0,1fr) auto"><b>${esc(x.dt)} ${esc(x.nm)} ${esc(x.bs)}</b><button type="button" class="lg-del" data-i="${L.length - 1 - i}" aria-label="${esc(x.dt + ' ' + x.nm)}の記録を消す">消す</button><span>${x.px ? fmt(+x.px, +x.px % 1 ? 1 : 0) : '–'}・${x.qt ? fmt(+x.qt) + '株' : '–'}${x.why ? '・' + esc(x.why) : ''}${x.kd ? '・' + esc(x.kd) : ''}${x.ms ? '・間違い：' + esc(x.ms) : ''}</span></div>`).join('');
@@ -894,9 +933,9 @@ $('lg_rule').addEventListener('input', () => save('ct_lgrule', $('lg_rule').valu
 $('lg_add').addEventListener('click', () => {
   const x = Object.fromEntries(['dt', 'nm', 'bs', 'px', 'qt', 'why', 'kd', 'ms'].map(k => [k, $('lg_' + k).value.trim()]));
   if (!x.nm) { $('lg_sum').textContent = '銘柄を入れてください。'; return; }
-  const L = load('ct_log', []); L.push(x); save('ct_log', L); for (const k of ['nm', 'px', 'qt', 'why']) $('lg_' + k).value = ''; tradeLog();
+  const L = load('ct_trades', []); L.push(x); save('ct_trades', L); for (const k of ['nm', 'px', 'qt', 'why']) $('lg_' + k).value = ''; tradeLog();
 });
-$('lg_list').addEventListener('click', e => { const b = e.target.closest('.lg-del'); if (!b) return; const L = load('ct_log', []); L.splice(+b.dataset.i, 1); save('ct_log', L); tradeLog(); });
+$('lg_list').addEventListener('click', e => { const b = e.target.closest('.lg-del'); if (!b) return; const L = load('ct_trades', []); L.splice(+b.dataset.i, 1); save('ct_trades', L); tradeLog(); });
 tradeLog();
 document.addEventListener('click', e => { const b = e.target.closest('.q'); if (!b) return; const tp = $(b.getAttribute('aria-controls')); tp.hidden = !tp.hidden; b.setAttribute('aria-expanded', !tp.hidden); });
 
@@ -921,7 +960,7 @@ const numIn = (v, d) => { const n = parseFloat(String(v ?? '').normalize('NFKC')
 // 1行の形をそろえる: 全銘柄の集計（summary_*.js）があればそれを、なければこのページの日足から計算します
 function rowFromSum(mk, S, z) {
   return {code: z.c, name: z.n, en: z.en || '', group: z.sec || '', seg: z.seg || '', mk, dt: z.dt, na: z.na, old: z.old, fl: z.fl,
-    score: z.na ? null : z.s, dir: z.dir, ret: z.r15, d5: z.d5, day: z.dy, s3: z.s3, bk: !!z.bk, price: z.p, value: z.v, mess: z.m, inertia: z.in, pull: z.pl, st: z.st || 'none', rr: z.rr,
+    score: z.na ? null : z.s, prev: z.ps, dir: z.dir, ret: z.r15, d5: z.d5, day: z.dy, s3: z.s3, bk: !!z.bk, price: z.p, value: z.v, mess: z.m, inertia: z.in, pull: z.pl, st: z.st || 'none', rr: z.rr,
     lead: !!z.ld, pack: !!z.pk, vis: !!z.vis, ok: !!z.ok, adv: z.na ? null : {last: z.p, stop: z.sp, spp: z.spp, rl: z.rl, ex: z.ex, ga: z.ga, ix: S.idx.n}};
 }
 function searchRows() {
@@ -950,9 +989,10 @@ function searchRows() {
 }
 const pxOf = (v, mk) => fmt(v, mk === 'us' ? 2 : (Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1)) + (mk === 'us' ? 'ドル' : '円');
 // 逆指値と買う量: 本の第3章・第8章・第9章のルールで計算した目安
-function advice(x) {
-  if (!x.adv) return `<div class="adv"><div class="vd no">判定できません</div><p style="margin:0">${esc(x.na || 'データが足りません')}。名前と株価だけ表示しています。</p></div>`;
-  const A0 = x.adv, m = load('ct_money', {}), cap = Math.max(0, numIn(m.cap, 3000000)), risk = Math.min(5, Math.max(0.1, numIn(m.risk, 1))), fxIn = numIn(m.fx, 150), fx = x.mk === 'us' ? (fxIn > 0 ? fxIn : 150) : 1;
+// 判定を数字と言葉で返します。銘柄を開いたときの表示も、質問欄の答えも、これを使います
+function plan(x, m0) {
+  if (!x.adv) return null;
+  const A0 = x.adv, m = Object.assign({}, load('ct_money', {}), m0), cap = Math.max(0, numIn(m.cap, 3000000)), risk = Math.min(5, Math.max(0.1, numIn(m.risk, 1))), fxIn = numIn(m.fx, 150), fx = x.mk === 'us' ? (fxIn > 0 ? fxIn : 150) : 1;
   const last = A0.last, stop = A0.stop, sp = A0.spp, rule = A0.rl ? '非連続な動き（点火）のあと、直近5日の安値' : '直近5日の安値', exPct = A0.ex;
   const z = CT.sizing(cap, risk, sp, last * fx), lim = Math.min(z.limit, cap * exPct / 100), unit = x.mk === 'us' ? 1 : 100;
   const sh = q => Math.floor(q / (last * fx) / unit) * unit, all = sh(lim), first = sh(lim / 3);
@@ -968,6 +1008,11 @@ function advice(x) {
   const A = A0.ga ? ACT[A0.ga] : null;
   let hold = !A0.ga ? '判定に必要な日数が足りません' : {keep: '持ち続ける', low: '持ち続ける（足すのは規律が出てから）', add: '買い増し可', add2: '買い増し可', cut: '減らす', cut2: '大きく減らす', exit: '撤退'}[A0.ga], note = A ? A[2] : '';
   if (A0.ga && exPct <= 3 && !['cut', 'cut2', 'exit'].includes(A0.ga)) { hold = '持ち続けるが、足さない'; note = `相場から見た資金の目安が${exPct}%なので、これを超えて持っている分は減らします（第9章）。`; }
+  return {last, stop, sp, rule, exPct, cap, risk, fx, z, lim, unit, sh, all, first, vd, cls, why, A, hold, note};
+}
+function advice(x) {
+  if (!x.adv) return `<div class="adv"><div class="vd no">判定できません</div><p style="margin:0">${esc(x.na || 'データが足りません')}。名前と株価だけ表示しています。</p></div>`;
+  const {last, stop, sp, rule, exPct, cap, risk, fx, z, unit, sh, all, first, vd, cls, why, A, hold, note} = plan(x);
   const yen = v => fmt(v) + '円', px = v => pxOf(v, x.mk);
   return `<div class="adv"><span class="miss">新しく買うなら</span><div class="vd ${cls}">${vd}</div><p style="margin:0">${why}</p>
     <dl><dt>逆指値の目安</dt><dd><b>${px(stop)}</b>（今の株価 ${px(last)} から −${fmt(sp, 1)}%・${rule}）</dd>
@@ -975,7 +1020,7 @@ function advice(x) {
     <dt>分け方</dt><dd>${first ? `最初は約${fmt(first)}株（上限の3分の1）。残りは規律が保たれ、3つの計器が悪化しない間だけ2回に分けて足します。` : '最初の3分の1が1単元に届きません。'}</dd>`}
     <dt>上限の決め方</dt><dd>損失を資金の${fmt(risk, 1)}%に抑える額 ${yen(z.limit)} と、相場から見た資金の目安 ${exPct}%（${yen(cap * exPct / 100)}）の小さい方。資金 ${yen(cap)}${x.mk === 'us' ? `、1ドル＝${fmt(fx, 2)}円` : ''}で計算</dd>
     <dt>持っているなら</dt><dd><b class="${A && (A[1] === 'cut' || A[1] === 'exit') ? 'dn' : ''}">${hold}</b>${note ? '。' + esc(note) : ''}</dd></dl>
-    <small>本のルールで計算した目安で、投資の助言ではありません。${esc(md(x.dt))}の終値で計算しています${x.old ? '（今回は株価を取り直せず、前回の値です）' : ''}。逆指値を置く前に、今の株価を証券会社の画面で確かめてください。</small></div>`;
+    <small>本のルールで計算した目安で、投資の助言ではありません。${esc(md(x.dt))}の終値で計算しています${x.old ? '（今回は株価を取り直せず、前回の値です）' : ''}。逆指値を置く前に、今の株価を証券会社の画面で確かめてください。</small>${window.CTASK ? `<button type="button" class="askb" data-q="${esc(x.name)} ${esc(x.code)} は">この銘柄について質問する</button>` : ''}</div>`;
 }
 const FLAGTXT = {jump: '株価が大きく飛んだ日がある（株式分割などの可能性）', limit: 'ストップ高・ストップ安の日がある', flat: '値動きがほぼ止まっている（TOBなどの可能性）'};
 
@@ -1197,6 +1242,8 @@ $('clearadd').addEventListener('click', () => { added = {}; try { localStorage.r
 
 new ResizeObserver(drawCharts).observe(document.body);
 render();
+if (window.CTASK) CTASK.init({rows: searchRows, sum: SUM, plan, load, save, px: pxOf, exOf: S => watchOf(S).exPct, watch: S => watchOf(S).Lz,
+  bars: (mk, c) => { const s = CT_DATA.stocks.find(v => !v.index && v.code === c && mkOf(v) === mk); return s ? s.rows : null; }});
 // #c=jp:7203 opens that stock in 銘柄を探す (the widget's イチオシ links here)
 function openStock() {
   const m = /^#c=(jp|us):(.+)$/.exec(location.hash); if (!m || !SUM(m[1])) return;
@@ -1205,7 +1252,7 @@ function openStock() {
   if (el) { if (!el.open) el.open = true; else { const x = LASTR.find(y => y.mk + ':' + y.code === el.dataset.code), slot = el.querySelector('.adv-slot'); if (x && slot) slot.outerHTML = advice(x); } el.scrollIntoView({block: 'start'}); }
 }
 window.addEventListener('hashchange', openStock);
-for (const mk of ['jp', 'us']) { const el = document.createElement('script'); el.src = 'data/summary_' + mk + '.js?v=' + Math.floor(Date.now() / 6e5); el.onload = () => { SROWS = null; sectorOptions(); today(); search(); openStock(); if (window._foot) window._foot(); }; document.body.appendChild(el); }
+for (const mk of ['jp', 'us']) { const el = document.createElement('script'); el.src = 'data/summary_' + mk + '.js?v=' + Math.floor(Date.now() / 6e5); el.onload = () => { SROWS = null; sectorOptions(); today(); search(); openStock(); if (window._foot) window._foot(); if (window.CTASK) CTASK.loaded(); }; el.onerror = () => { if (window.CTASK) CTASK.loaded(); }; document.body.appendChild(el); }
 }
 </script>
 </body>
