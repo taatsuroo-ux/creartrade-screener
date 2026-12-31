@@ -406,7 +406,6 @@ function pickAns(P) {
   }
   if (P.it.lead) { const f = A.stocks[0]; A.head = f ? `先導株がいる業種のうち、お金がいちばん集まっているのは${mks.length > 1 ? '、日本では' : ''}${f.group}で、先導株は${tag(f)}です。` : '今は、先導株がいる業種がありません。'; }
   else A.head = go.length ? `候補は${go.map(([x, v]) => `${tag(x)}で「${v}」`).join('、')}です。` : '今日は、新しく買う銘柄はありません。';
-  if (P.it.lead) { const d = mks.map(mk => { const S = X.sum(mk), w = S && X.watch(S), l = S && (S.leaders || []).find(v => v.c); return w && l && w.c !== l.c ? `${nameOf(byCode(mk, w.c))}` : ''; }).filter(Boolean); if (d.length) A.paras.push(`「今日の結論」の「見守る先導株」（${d.join('、')}）は、資金流入1位の業種で規律がいちばん高い銘柄という選び方なので、ここと違うことがあります。`); }
   if (!go.length) A.paras.push('買う候補ではなく、様子を見る銘柄です。' + ixBoth(mks));
   return A;
 }

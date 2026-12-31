@@ -836,10 +836,10 @@ function recHtml(S, mk) {
   return `<details class="more rec"><summary>これまでのイチオシ（${R.n}日分）</summary><p class="note">${sum}選んだ日の終値からの値動きで、売買の成績ではありません。</p>
     <div class="tw"><table><thead><tr><th>選んだ日</th><th>銘柄</th><th>いままで</th><th>5日後</th><th>逆指値</th></tr></thead><tbody>${H.map(row).join('')}</tbody></table></div></details>`;
 }
-// 今日の資金の目安: 資金流入1位の業種でいちばん強い銘柄（なければ規律1位）の目安
+// 見守る先導株: 「業種ごとの先導株」のいちばん上（お金が集まっている順で、先導株がいる最初の業種）。資金の目安もこの銘柄で決める
 function watchOf(S) {
-  const by = Object.fromEntries(S.stocks.map(z => [z.c, z])), P = S.picks.slice(0, 3).map(c => by[c]).filter(Boolean), fl = S.sectors.find(x => x.fr === 1), Lz = fl && fl.best ? by[fl.best] : P[0];
-  return {by, P, Lz, exPct: Lz ? Lz.ex : CT.exposure([S.idx.k], null, null, []).pct};
+  const by = Object.fromEntries(S.stocks.map(z => [z.c, z])), P = S.picks.slice(0, 3).map(c => by[c]).filter(Boolean), top = (S.leaders || []).find(l => l.c && by[l.c]), Lz = top ? by[top.c] : null;
+  return {by, P, Lz, br: !!(top && top.br), exPct: Lz ? Lz.ex : CT.exposure([S.idx.k], null, null, []).pct};
 }
 function today() {
   const t0 = th();
@@ -867,10 +867,10 @@ function today() {
     let secHtml = secs.map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>上向き ${x.up}/${x.n}銘柄・資金流入 ${x.flow}位${x.best ? '・いちばん強いのは' + esc(x.best.s.name) + '（' + x.best.d.score + '点）' : ''}</span></div>`).join('');
     let ixHtml = '', leadHtml = '', bookHtml = '', bestHtml = '', scope = `このページの${pool.length}銘柄から選んでいます。`, exPct = ex.pct, watchTxt = watch, key = ic.key, idxScore = id.score, lastDt = last;
     if (S) {
-      const {by, P, Lz, exPct: ex0} = watchOf(S);
+      const {by, P, Lz, br, exPct: ex0} = watchOf(S);
       key = S.idx.k; idxScore = S.idx.s; lastDt = S.idx.dt;
       exPct = ex0;
-      watchTxt = Lz ? `見守る先導株は<b>${esc(Lz.n)}</b>（${esc(Lz.sec)}）です。` : '今は見守る先導株がいません。';
+      watchTxt = Lz ? `見守る先導株は<b>${esc(Lz.n)}</b>（${esc(Lz.sec)}${br ? '・崩れの兆しあり' : ''}）です。` : '今は見守る先導株がいません。';
       pickHtml = P.map(z => `<div class="pick"><b>${esc(z.n)} <small class="miss">${esc(z.c)}</small></b><div class="pt${z.s >= 7 ? ' hi' : ''}" aria-label="規律 ${z.s}点">${z.s}</div><span>${esc(z.sec)}・15日で${pct(z.r15)}・押しは最大${fmt(z.pl, 1)}%・売買代金${IV[z.in]}・${esc(md(z.dt))}の終値</span></div>`).join('');
       secHtml = S.sectors.slice(0, 3).map(x => `<div class="pick"><b>${esc(x.g)}</b><div class="pt${x.avg >= 7 ? ' hi' : ''}" aria-label="平均 ${fmt(x.avg, 1)}点">${fmt(x.avg, 1)}</div><span>条件を満たす${x.n}銘柄のうち上向き${x.up}・資金流入 ${x.fr}位${x.best && by[x.best] ? '・いちばん強いのは' + esc(by[x.best].n) + '（' + by[x.best].s + '点）' : ''}</span></div>`).join('');
       // 本のスクリーニングのステップ1: 指数をそろって見る
@@ -1242,7 +1242,7 @@ $('clearadd').addEventListener('click', () => { added = {}; try { localStorage.r
 
 new ResizeObserver(drawCharts).observe(document.body);
 render();
-if (window.CTASK) CTASK.init({rows: searchRows, sum: SUM, plan, load, save, px: pxOf, exOf: S => watchOf(S).exPct, watch: S => watchOf(S).Lz,
+if (window.CTASK) CTASK.init({rows: searchRows, sum: SUM, plan, load, save, px: pxOf, exOf: S => watchOf(S).exPct,
   bars: (mk, c) => { const s = CT_DATA.stocks.find(v => !v.index && v.code === c && mkOf(v) === mk); return s ? s.rows : null; }});
 // #c=jp:7203 opens that stock in 銘柄を探す (the widget's イチオシ links here)
 function openStock() {
